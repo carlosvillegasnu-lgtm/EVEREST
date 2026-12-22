@@ -39,7 +39,7 @@ class Model:
         self.kind = spec["kind"]
         if self.kind == "brep":
             self.h = spec["h"] * hmul
-            self.mesh = mesh_brep(spec["brep"], self.h)
+            self.mesh = mesh_brep(spec["brep"], self.h, spec.get("round_by", 12), spec["h_min"] * hmul if spec.get("h_min") else None, spec.get("algorithm", 1))
             self.elem = ElementVector(ElementTetP2())
             self.tol = max(0.02, 0.05 * self.h)
         else:

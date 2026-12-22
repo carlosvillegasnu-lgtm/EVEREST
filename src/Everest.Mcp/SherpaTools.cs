@@ -197,4 +197,66 @@ public sealed class SherpaTools(HttpClient http)
 	{
 		return Call(HttpMethod.Get, "api/openfoam");
 	}
+
+	[McpServerTool(Name = "encargo_leer")]
+	[Description("Primer paso para diseñar una pieza a partir de lo que pide la persona, con texto o con un croquis suyo. No genera nada: devuelve lo que EVEREST ha entendido, lo que ha supuesto y un dibujo acotado (SVG) para que la persona lo confirme; también aparece en la pantalla «Encargo» de EVEREST.\nPasa en «texto» lo que ha escrito la persona, tal cual. Si hay un croquis (foto o dibujo), léelo tú y pasa en «datos_json» SOLO lo que se ve en él; no inventes medidas ni calcules dimensiones: lo que falte lo supone EVEREST y lo dice.\ndatos_json (todo opcional): {\"nombre\":\"Manifold\",\"proceso\":\"lpbf|cnc\",\"material\":\"alsi10mg|ss316l|ti64|in718|in625|ph174|al6082\",\"fluido\":\"agua|aceite|glicol|queroseno|aire\",\"caudal_l_min\":20,\"presion_bar\":10,\"temperatura_c\":20,\n\"espacio\":{\"min\":[0,0,0],\"max\":[200,100,80]},\"entrada\":{\"cara\":\"izquierda\",\"rosca\":\"G1/2\"},\"salidas\":{\"cara\":\"arriba\",\"n\":4,\"rosca\":\"G1/4\",\"paso\":45},\n\"anclajes\":{\"n\":4,\"tornillo\":\"M5\"},\"obstaculos\":[{\"x\":60,\"y\":50,\"d\":18}]}. Caras: izquierda (−X), derecha (+X), delante (−Y), detras (+Y), abajo, arriba. Para bocas en posiciones concretas usa listas: \"salidas\":[{\"pos\":[30,50,80],\"cara\":\"arriba\",\"rosca\":\"G1/4\"},…]. Medidas en mm.")]
+	public Task<string> EncargoLeer([Description("Lo que ha escrito la persona")] string? texto = null, [Description("Objeto JSON con lo leído en el croquis o corregido por la persona")] string? datos_json = null)
+	{
+		JsonElement? datos = null;
+		if (!string.IsNullOrWhiteSpace(datos_json))
+		{
+			try
+			{
+				datos = JsonDocument.Parse(datos_json).RootElement.Clone();
+			}
+			catch (JsonException ex)
+			{
+				return Task.FromResult("ERROR: datos_json no es JSON válido: " + ex.Message);
+			}
+		}
+		return Call(HttpMethod.Post, "api/encargo/leer", new { texto, datos });
+	}
+
+	[McpServerTool(Name = "encargo_generar")]
+	[Description("Genera la pieza de un encargo YA CONFIRMADO por la persona: pasa el objeto «encargo» que devolvió «encargo_leer», sin retocar números. Las reglas de EVEREST deciden recorrido, diámetros y espesores; la simulación (FEA y, si hay OpenFOAM, CFD) los corrige durante varias vueltas. Tarda unos 2 minutos por vuelta: devuelve un id; consulta con «encargo_estado». nudos: everest, rhino o auto.")]
+	public Task<string> EncargoGenerar(string encargo_json, bool simular = true, int vueltas = 4, string nudos = "everest")
+	{
+		try
+		{
+			var encargo = JsonDocument.Parse(encargo_json).RootElement.Clone();
+			return Call(HttpMethod.Post, "api/encargo/generar", new { encargo, simular, vueltas, nudos });
+		}
+		catch (JsonException ex)
+		{
+			return Task.FromResult("ERROR: encargo_json no es JSON válido: " + ex.Message);
+		}
+	}
+
+	[McpServerTool(Name = "encargo_estado")]
+	[Description("Estado y resultado de un encargo: si cumple y qué se ha comprobado, avisos, lo que queda sin comprobar, historial de vueltas, ficheros (STEP con caras exactas y nudos NURBS en un solo sólido, STEP para imprimir con sobrematerial, informe) y su carpeta. Sin id, lista los encargos del proyecto. Di a la persona también lo que no cumple y lo que no se ha comprobado.")]
+	public Task<string> EncargoEstado(string? id = null)
+	{
+		return Call(HttpMethod.Get, string.IsNullOrWhiteSpace(id) ? "api/encargo/lista" : "api/encargo/" + Uri.EscapeDataString(id));
+	}
+
+	[McpServerTool(Name = "encargo_al_lienzo")]
+	[Description("Pone un encargo terminado en el lienzo como nodo «Pieza desde un encargo», que sigue siendo editable y se puede conectar con otros nodos.")]
+	public Task<string> EncargoAlLienzo(string id)
+	{
+		return Call(HttpMethod.Post, "api/encargo/" + Uri.EscapeDataString(id) + "/lienzo");
+	}
+
+	[McpServerTool(Name = "reglas")]
+	[Description("Catálogo de reglas de ingeniería de EVEREST: fórmula, fuente, rango en el que valen y con qué simulación se comprueban.")]
+	public Task<string> Reglas()
+	{
+		return Call(HttpMethod.Get, "api/encargo/reglas");
+	}
+
+	[McpServerTool(Name = "grasshopper_leer")]
+	[Description("Abre una definición .gh con el Rhino en segundo plano de EVEREST (no toca el que tenga abierto la persona) y devuelve sus entradas (con valor y límites), sus salidas y los plugins que usa. Después crea un nodo «gh.definicion» con «aplicar»: se recalcula sin IA cada vez que cambia un valor.")]
+	public Task<string> GrasshopperLeer(string ruta)
+	{
+		return Call(HttpMethod.Post, "api/grasshopper/leer", new { archivo = ruta });
+	}
 }

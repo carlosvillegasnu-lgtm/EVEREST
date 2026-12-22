@@ -90,8 +90,10 @@ public class Program
 			o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower));
 		});
 		webApplicationBuilder.Services.AddSingleton((IServiceProvider _) => new EverestService(projectDir));
+		webApplicationBuilder.Services.AddSingleton<Encargos>();
 		WebApplication webApplication = webApplicationBuilder.Build();
 		EverestService svc = webApplication.Services.GetRequiredService<EverestService>();
+		Encargos encargos = webApplication.Services.GetRequiredService<Encargos>();
 		if (Environment.GetEnvironmentVariable("EVEREST_GPU") != "0")
 		{
 			GradedLatticeNode.Gpu = GpuLattice.Create();
@@ -504,6 +506,7 @@ public class Program
 			byte[] array = explorer.Mesh(i, node);
 			return (array == null) ? Results.NotFound() : Results.Bytes(array, "application/octet-stream");
 		}));
+		EncargosApi.Map(webApplication, encargos);
 		webApplication.MapPost("/api/benchmark", (async () =>
 		{
 			try

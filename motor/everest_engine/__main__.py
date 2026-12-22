@@ -116,6 +116,21 @@ def main():
         if cmd.startswith("lattice."):
             from . import homog
             return {"lattice.homogenize": homog.homogenize}[cmd](a)
+        if cmd == "rhino.brep":
+            from .ingenieria import servicio
+            r = servicio.grasshopper({**a, "salidas": [a["salida"], *a.get("extra", [])]})
+            x = r["salidas"][a["salida"]]
+            if not x.get("step"):
+                raise ValueError(f"La salida «{a['salida']}» de Grasshopper no ha dado ningún sólido")
+            return {**shape_result(brep.import_step(x["step"]), a["out"]), "gh": r}
+        if cmd == "encargo.brep":
+            from .ingenieria import servicio
+            r = servicio.generar(a)
+            return {**shape_result(brep.load(os.path.join(r["carpeta"], r["ficheros"]["brep"])), a["out"], freeform=bool(r["nudos"])), "resultado": r}
+        if cmd.startswith(("encargo.", "rhino.")):
+            from .ingenieria import servicio
+            if cmd in servicio.ORDENES:
+                return servicio.ORDENES[cmd](a)
         raise ValueError(f"Orden desconocida: {cmd}")
 
     out.write(json.dumps({"id": 0, "ok": True, "result": {"ready": True}}) + "\n")

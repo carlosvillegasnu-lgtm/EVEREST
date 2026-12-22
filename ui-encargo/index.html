@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVEREST · Encargo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 28 L13 8 L18 16 L21 12 L30 28Z' fill='%237dd3fc'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/encargo/estilo.css">
+<script type="importmap">{"imports":{"three":"/encargo/three/three.module.min.js"}}</script>
+</head>
+<body>
+<header>
+  <a class="marca" href="/" title="Volver al lienzo de EVEREST"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M2 28 L13 8 L18 16 L21 12 L30 28Z" fill="#9cc8e4"/></svg>EVEREST</a>
+  <h1>Encargo</h1>
+  <label class="anteriores">Anteriores <select id="lista"><option value="">Ninguno</option></select></label>
+</header>
+<main>
+  <section class="pide" aria-labelledby="t1">
+    <h2 id="t1">Qué pieza necesitas</h2>
+    <textarea id="texto" rows="7" spellcheck="true" aria-describedby="ayuda" placeholder="Manifold de agua a 20 L/min y 10 bar. Entrada a la izquierda G1/2 y 4 salidas arriba G1/4, separadas 45 mm. Impreso en aluminio, espacio 200x100x80 mm, 4 tornillos M5."></textarea>
+    <p id="ayuda" class="nota">Escríbelo con tus palabras. ¿Tienes un croquis a mano? Pásaselo a Claude con Sherpa conectado: lo que lea aparece aquí para que lo confirmes.</p>
+    <button id="leer" class="principal">Leer encargo</button>
+    <p id="error" role="alert" hidden></p>
+    <div id="entendido" hidden>
+      <h2>Lo que EVEREST ha entendido</h2>
+      <p id="origen" class="nota" hidden></p>
+      <div id="campos"></div>
+      <div id="supuestos"></div>
+      <h2>Cómo generarla</h2>
+      <label class="campo"><span>Simular y corregir</span><input type="checkbox" id="simular" checked></label>
+      <label class="campo"><span>Vueltas como máximo</span><input type="number" id="vueltas" min="1" max="8" value="4"></label>
+      <label class="campo"><span>Superficie de los nudos</span><select id="nudos"><option value="everest">EVEREST</option><option value="rhino">Rhino en segundo plano</option></select></label>
+      <p id="capaz" class="nota"></p>
+      <button id="generar" class="principal">Es correcto, generar</button>
+    </div>
+  </section>
+  <section class="muestra" aria-live="polite">
+    <div id="vacio"><p>Aquí verás dibujado lo que EVEREST entiende, antes de generar nada.</p></div>
+    <figure id="papel" hidden><div id="croquis"></div></figure>
+    <div id="marcha" hidden><div class="fila"><strong id="paso"></strong><span id="tiempo"></span><button id="parar">Parar</button></div><progress id="barra" max="1" value="0"></progress></div>
+    <div id="visor" hidden>
+      <canvas id="lienzo3d" tabindex="0" aria-label="Pieza en 3D. Arrastra para girar, rueda para acercar"></canvas>
+      <div class="controles">
+        <label>Corte <input type="range" id="corte" min="0" max="1" step="0.005" value="1"></label>
+        <select id="eje" aria-label="Dirección del corte"><option value="1">Fondo (Y)</option><option value="0">Largo (X)</option><option value="2">Alto (Z)</option></select>
+        <ul id="leyenda"></ul>
+      </div>
+    </div>
+    <div id="resultado" hidden></div>
+  </section>
+</main>
+<script type="module" src="/encargo/app.js"></script>
+</body>
+</html>

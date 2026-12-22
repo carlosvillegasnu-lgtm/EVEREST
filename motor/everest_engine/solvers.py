@@ -10,6 +10,9 @@ from .trace import span
 try:
     from pypardiso import PyPardisoSolver
     HAVE_PARDISO = True
+    if not os.environ.get("PYPARDISO_MKL_RT"):
+        # pypardiso busca la biblioteca de MKL por todo el entorno en cada resolución (0,2 s cada vez): se busca una sola vez
+        os.environ["PYPARDISO_MKL_RT"] = PyPardisoSolver().libmkl._name
 except Exception:  # not installed, or MKL missing on this machine
     HAVE_PARDISO = False
 
