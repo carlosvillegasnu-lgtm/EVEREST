@@ -1,0 +1,174 @@
+{
+  "nodes": [
+    {
+      "id": "placa",
+      "type": "geo.box",
+      "label": "Espacio de diseño 40 × 40 × 6",
+      "group": "geometria",
+      "params": {
+        "sx": 40,
+        "sy": 40,
+        "sz": 6
+      },
+      "x": 0,
+      "y": 60
+    },
+    {
+      "id": "boca_in",
+      "type": "geo.box",
+      "label": "Boca de entrada",
+      "group": "geometria",
+      "params": {
+        "sx": 4,
+        "sy": 8,
+        "sz": 6,
+        "x": -22,
+        "y": -12
+      },
+      "x": 0,
+      "y": 200
+    },
+    {
+      "id": "boca_out",
+      "type": "geo.box",
+      "label": "Boca de salida",
+      "group": "geometria",
+      "params": {
+        "sx": 4,
+        "sy": 8,
+        "sz": 6,
+        "x": 22,
+        "y": 12
+      },
+      "x": 0,
+      "y": 320
+    },
+    {
+      "id": "u1",
+      "type": "geo.union",
+      "label": "Unión",
+      "group": "geometria",
+      "params": {},
+      "x": 200,
+      "y": 120
+    },
+    {
+      "id": "dominio",
+      "type": "geo.union",
+      "label": "Dominio",
+      "group": "geometria",
+      "params": {},
+      "x": 350,
+      "y": 200
+    },
+    {
+      "id": "cfd",
+      "type": "sim.study",
+      "label": "CFD con calor: entradas, salida y calor",
+      "group": "analisis",
+      "params": {
+        "h": 1,
+        "auto": 1
+      },
+      "texts": {
+        "type": "cfd_conjugado",
+        "conditions": "[{\"id\": \"i\", \"name\": \"Entrada de agua\", \"kind\": \"entrada\", \"seeds\": [[-24, -12, 3]], \"value\": 0.05, \"value2\": 20}, {\"id\": \"o\", \"name\": \"Salida\", \"kind\": \"salida\", \"seeds\": [[24, 12, 3]], \"value\": 0}, {\"id\": \"q\", \"name\": \"Electrónica (100 W)\", \"kind\": \"flujo\", \"seeds\": [[0, 0, 0]], \"value\": 100}]",
+        "fluid": "agua"
+      },
+      "x": 550,
+      "y": 60
+    },
+    {
+      "id": "opt",
+      "type": "opt.fluid_topology",
+      "label": "Placa fría: mínima temperatura",
+      "group": "analisis",
+      "params": {
+        "volume": 40,
+        "cells": 6000,
+        "iterations": 70,
+        "overhang": 1
+      },
+      "texts": {
+        "objective": "termico",
+        "build": "+z"
+      },
+      "x": 800,
+      "y": 200
+    },
+    {
+      "id": "valida",
+      "type": "sim.validate",
+      "label": "CFD de los canales finales",
+      "group": "analisis",
+      "params": {
+        "h": 0.7
+      },
+      "x": 1050,
+      "y": 200
+    }
+  ],
+  "links": [
+    {
+      "from_node": "placa",
+      "from_port": "out",
+      "to_node": "u1",
+      "to_port": "a"
+    },
+    {
+      "from_node": "boca_in",
+      "from_port": "out",
+      "to_node": "u1",
+      "to_port": "b"
+    },
+    {
+      "from_node": "u1",
+      "from_port": "out",
+      "to_node": "dominio",
+      "to_port": "a"
+    },
+    {
+      "from_node": "boca_out",
+      "from_port": "out",
+      "to_node": "dominio",
+      "to_port": "b"
+    },
+    {
+      "from_node": "dominio",
+      "from_port": "out",
+      "to_node": "cfd",
+      "to_port": "part"
+    },
+    {
+      "from_node": "dominio",
+      "from_port": "out",
+      "to_node": "opt",
+      "to_port": "design"
+    },
+    {
+      "from_node": "cfd",
+      "from_port": "study",
+      "to_node": "opt",
+      "to_port": "study"
+    },
+    {
+      "from_node": "opt",
+      "from_port": "fluid",
+      "to_node": "valida",
+      "to_port": "part"
+    },
+    {
+      "from_node": "cfd",
+      "from_port": "study",
+      "to_node": "valida",
+      "to_port": "study"
+    }
+  ],
+  "frames": [],
+  "requirements": [],
+  "display": "opt",
+  "settings": {
+    "voxel_mm": "0.3",
+    "material": "alsi10mg"
+  }
+}

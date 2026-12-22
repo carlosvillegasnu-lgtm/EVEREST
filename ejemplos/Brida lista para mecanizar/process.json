@@ -1,0 +1,88 @@
+{
+  "version": 2,
+  "steps": [
+    {
+      "id": "diseno",
+      "name": "Dise\u00F1o",
+      "description": "De la idea a la pieza final, en un solo grafo param\u00E9trico",
+      "status": "in_progress",
+      "has_graph": true
+    },
+    {
+      "id": "requisitos",
+      "name": "Requisitos",
+      "description": "Funci\u00F3n, cargas, entornos, interfaces y criterios de verificaci\u00F3n",
+      "status": "pending",
+      "parent": "diseno",
+      "has_graph": true
+    },
+    {
+      "id": "concepto",
+      "name": "Concepto",
+      "description": "Arquitectura, proceso y material",
+      "status": "pending",
+      "parent": "diseno",
+      "has_graph": true
+    },
+    {
+      "id": "geometria",
+      "name": "Geometr\u00EDa",
+      "description": "Modelado param\u00E9trico: B-rep, mallas, campos y lattices",
+      "status": "in_progress",
+      "parent": "diseno",
+      "has_graph": true
+    },
+    {
+      "id": "analisis",
+      "name": "An\u00E1lisis",
+      "description": "Masa, espesores, voladizos, estructural, t\u00E9rmico, fluido",
+      "status": "pending",
+      "parent": "diseno",
+      "has_graph": true
+    },
+    {
+      "id": "optimizacion",
+      "name": "Optimizaci\u00F3n",
+      "description": "Topol\u00F3gica, barridos de par\u00E1metros, mejor variante",
+      "status": "pending",
+      "parent": "diseno",
+      "has_graph": true
+    },
+    {
+      "id": "proceso",
+      "name": "Adaptaci\u00F3n al proceso",
+      "description": "Demas\u00EDas, compensaci\u00F3n de distorsi\u00F3n, variantes por tecnolog\u00EDa",
+      "status": "pending",
+      "parent": "diseno",
+      "has_graph": true
+    },
+    {
+      "id": "job",
+      "name": "Preparaci\u00F3n",
+      "description": "Orientaci\u00F3n, soportes, fichero de m\u00E1quina",
+      "status": "pending",
+      "has_graph": false
+    },
+    {
+      "id": "fabricacion",
+      "name": "Fabricaci\u00F3n",
+      "description": "Impresi\u00F3n y postproceso",
+      "status": "pending",
+      "has_graph": false
+    },
+    {
+      "id": "verificacion",
+      "name": "Verificaci\u00F3n",
+      "description": "Inspecci\u00F3n y ensayos",
+      "status": "pending",
+      "has_graph": false
+    },
+    {
+      "id": "aprendizaje",
+      "name": "Aprendizaje",
+      "description": "Calibrar con lo medido",
+      "status": "pending",
+      "has_graph": false
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "nodes": [
+    {
+      "id": "virola",
+      "type": "geo.tube",
+      "label": "Virola",
+      "group": "geometria",
+      "params": {
+        "d": 120,
+        "wall": 8,
+        "h": 100,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "exterior",
+      "type": "sel.surface",
+      "label": "Cara exterior",
+      "group": "geometria",
+      "params": {
+        "tol": 15,
+        "dx": 0,
+        "dy": 0,
+        "dz": 1,
+        "cone": 10
+      },
+      "texts": {
+        "mode": "visor",
+        "seeds": "60, 0, 50",
+        "faces": ""
+      },
+      "x": 280,
+      "y": 0
+    },
+    {
+      "id": "conforme",
+      "type": "lat.conformal",
+      "label": "Gyroid conforme",
+      "group": "geometria",
+      "params": {
+        "depth": 6,
+        "skin": 0.8,
+        "cell": 10,
+        "cell_w": 6,
+        "t": 0.8,
+        "t1": 0.6,
+        "fade_a": 0,
+        "fade_b": 100,
+        "cx": 0,
+        "cy": 0,
+        "cz": 0
+      },
+      "texts": {
+        "type": "gyroid",
+        "core": "macizo",
+        "fade": "ninguno",
+        "mapping": "cilindrica",
+        "axis": "z",
+        "field_name": "von_mises"
+      },
+      "x": 560,
+      "y": 100
+    }
+  ],
+  "links": [
+    {
+      "from_node": "virola",
+      "from_port": "out",
+      "to_node": "exterior",
+      "to_port": "in"
+    },
+    {
+      "from_node": "virola",
+      "from_port": "out",
+      "to_node": "conforme",
+      "to_port": "in"
+    },
+    {
+      "from_node": "exterior",
+      "from_port": "surf",
+      "to_node": "conforme",
+      "to_port": "surf"
+    }
+  ],
+  "frames": [],
+  "requirements": [],
+  "display": "conforme",
+  "settings": {
+    "voxel_mm": "0.5",
+    "material": "in718"
+  }
+}

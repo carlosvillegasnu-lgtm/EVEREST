@@ -1,0 +1,239 @@
+{
+  "nodes": [
+    {
+      "id": "brida",
+      "type": "brep.import_step",
+      "label": "Brida (STEP)",
+      "group": "geometria",
+      "params": {},
+      "texts": {
+        "path": "brida.step"
+      },
+      "x": 0,
+      "y": 160
+    },
+    {
+      "id": "maquina",
+      "type": "proc.machine",
+      "label": "Máquina media, Ti-6Al-4V",
+      "group": "fabricacion",
+      "params": {
+        "sx": 0,
+        "sy": 0,
+        "sz": 0,
+        "layer": 40,
+        "angle": 45,
+        "hatch": 0.1,
+        "contour_offset": 0.05,
+        "v_hatch": 1000,
+        "v_contour": 600,
+        "v_support": 1500,
+        "recoat": 9,
+        "lasers": 1,
+        "eps": 0,
+        "eps_z": 0
+      },
+      "texts": {
+        "preset": "m250",
+        "material": "proyecto"
+      },
+      "x": 0,
+      "y": 420
+    },
+    {
+      "id": "orientar",
+      "type": "proc.orient",
+      "label": "Orientar",
+      "group": "fabricacion",
+      "params": {
+        "angle": 0,
+        "w_support": 1,
+        "w_area": 0.3,
+        "w_height": 0.3,
+        "rz": 0,
+        "mx": 0,
+        "my": 0,
+        "mz": 0
+      },
+      "texts": {
+        "mode": "auto"
+      },
+      "x": 280,
+      "y": 160
+    },
+    {
+      "id": "placa",
+      "type": "proc.build",
+      "label": "Placa: 2 bridas",
+      "group": "fabricacion",
+      "params": {
+        "lift": 3,
+        "copies": 2,
+        "spacing": 10,
+        "margin": 10,
+        "x": 0,
+        "y": 0
+      },
+      "texts": {
+        "mode": "auto"
+      },
+      "x": 560,
+      "y": 260
+    },
+    {
+      "id": "soportes",
+      "type": "proc.supports",
+      "label": "Soportes de bloque",
+      "group": "fabricacion",
+      "params": {
+        "angle": 0,
+        "only_plate": 0,
+        "wall": 0.25,
+        "tooth_h": 1,
+        "tooth_top": 0.2,
+        "penetration": 0.15,
+        "perf_w": 0.6,
+        "perf_h": 1,
+        "cone_top": 0.5,
+        "cone_base": 1.2,
+        "min_h": 0.3,
+        "spacing_x": 1,
+        "spacing_y": 1
+      },
+      "texts": {
+        "type": "bloque"
+      },
+      "x": 840,
+      "y": 260
+    },
+    {
+      "id": "capas",
+      "type": "proc.slice",
+      "label": "Corte y rayado (islas)",
+      "group": "fabricacion",
+      "params": {
+        "layer": 0,
+        "contours": 1,
+        "rotation": 67,
+        "base_angle": 0,
+        "cell": 5,
+        "hatch_gap": 0.05,
+        "support_hatch": 0.2
+      },
+      "texts": {
+        "strategy": "islas"
+      },
+      "x": 1120,
+      "y": 120
+    },
+    {
+      "id": "proceso",
+      "type": "proc.simulate",
+      "label": "Simulación de proceso",
+      "group": "fabricacion",
+      "params": {
+        "release": 1,
+        "remove": 1,
+        "cells": 40000,
+        "h": 0,
+        "layer": 0,
+        "support_k": 0,
+        "recoater": 0.1
+      },
+      "x": 1120,
+      "y": 320
+    },
+    {
+      "id": "calor",
+      "type": "proc.heat",
+      "label": "Acumulación de calor",
+      "group": "fabricacion",
+      "params": {
+        "depth": 5,
+        "angle": 45,
+        "support_weight": 0.3,
+        "threshold": 0.5,
+        "cells": 400000,
+        "h": 0
+      },
+      "x": 1120,
+      "y": 520
+    }
+  ],
+  "links": [
+    {
+      "from_node": "brida",
+      "from_port": "out",
+      "to_node": "orientar",
+      "to_port": "part"
+    },
+    {
+      "from_node": "maquina",
+      "from_port": "machine",
+      "to_node": "orientar",
+      "to_port": "machine"
+    },
+    {
+      "from_node": "orientar",
+      "from_port": "out",
+      "to_node": "placa",
+      "to_port": "part"
+    },
+    {
+      "from_node": "maquina",
+      "from_port": "machine",
+      "to_node": "placa",
+      "to_port": "machine"
+    },
+    {
+      "from_node": "placa",
+      "from_port": "build",
+      "to_node": "soportes",
+      "to_port": "build"
+    },
+    {
+      "from_node": "soportes",
+      "from_port": "build",
+      "to_node": "capas",
+      "to_port": "build"
+    },
+    {
+      "from_node": "soportes",
+      "from_port": "build",
+      "to_node": "proceso",
+      "to_port": "build"
+    },
+    {
+      "from_node": "soportes",
+      "from_port": "build",
+      "to_node": "calor",
+      "to_port": "build"
+    }
+  ],
+  "frames": [],
+  "requirements": [
+    {
+      "id": "req1",
+      "name": "Tiempo de construcción",
+      "node": "capas",
+      "metric": "build_time_h",
+      "criterion": "<=",
+      "value": 24,
+      "tolerance": 0
+    },
+    {
+      "id": "req2",
+      "name": "Rasqueta",
+      "node": "proceso",
+      "metric": "max_recoater_rise_mm",
+      "criterion": "<=",
+      "value": 0.1,
+      "tolerance": 0
+    }
+  ],
+  "display": "capas",
+  "settings": {
+    "voxel_mm": "0.4",
+    "material": "ti64"
+  }
+}

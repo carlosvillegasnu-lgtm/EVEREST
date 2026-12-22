@@ -1,0 +1,333 @@
+{
+  "nodes": [
+    {
+      "id": "disco_a",
+      "type": "brep.cylinder",
+      "label": "Brida A",
+      "group": "geometria",
+      "params": {
+        "d": 80,
+        "h": 8,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "cuello_a",
+      "type": "brep.cylinder",
+      "label": "Cuello A",
+      "group": "geometria",
+      "params": {
+        "d": 46,
+        "h": 30,
+        "x": 0,
+        "y": 0,
+        "z": -30
+      },
+      "x": 0,
+      "y": 170
+    },
+    {
+      "id": "disco_b",
+      "type": "brep.cylinder",
+      "label": "Tapa",
+      "group": "geometria",
+      "params": {
+        "d": 80,
+        "h": 10,
+        "x": 0,
+        "y": 0,
+        "z": 8
+      },
+      "x": 0,
+      "y": 680
+    },
+    {
+      "id": "paso",
+      "type": "brep.cylinder",
+      "label": "Paso del fluido",
+      "group": "geometria",
+      "params": {
+        "d": 36,
+        "h": 45,
+        "x": 0,
+        "y": 0,
+        "z": -35
+      },
+      "x": 0,
+      "y": 340
+    },
+    {
+      "id": "taladro",
+      "type": "brep.cylinder",
+      "label": "Taladro M6",
+      "group": "geometria",
+      "params": {
+        "d": 6.6,
+        "h": 30,
+        "x": 32,
+        "y": 0,
+        "z": -5
+      },
+      "x": 0,
+      "y": 510
+    },
+    {
+      "id": "taladros",
+      "type": "brep.pattern_polar",
+      "label": "8 taladros",
+      "group": "geometria",
+      "params": {
+        "count": 8,
+        "angle": 360,
+        "cx": 0,
+        "cy": 0,
+        "cz": 0
+      },
+      "texts": {
+        "axis": "z"
+      },
+      "x": 270,
+      "y": 510
+    },
+    {
+      "id": "u",
+      "type": "brep.union",
+      "group": "geometria",
+      "params": {},
+      "x": 270,
+      "y": 60
+    },
+    {
+      "id": "hueca",
+      "type": "brep.subtract",
+      "group": "geometria",
+      "params": {},
+      "x": 540,
+      "y": 120
+    },
+    {
+      "id": "pieza_a",
+      "type": "brep.subtract",
+      "label": "Brida con cuello",
+      "group": "geometria",
+      "params": {},
+      "x": 810,
+      "y": 160
+    },
+    {
+      "id": "pieza_b",
+      "type": "brep.subtract",
+      "label": "Tapa taladrada",
+      "group": "geometria",
+      "params": {},
+      "x": 810,
+      "y": 520
+    },
+    {
+      "id": "rebaje",
+      "type": "brep.cylinder",
+      "label": "Rebaje de la tapa",
+      "group": "geometria",
+      "params": {
+        "d": 36,
+        "h": 2,
+        "x": 0,
+        "y": 0,
+        "z": 8
+      },
+      "x": 270,
+      "y": 760
+    },
+    {
+      "id": "tapa",
+      "type": "brep.subtract",
+      "label": "Tapa con rebaje",
+      "group": "geometria",
+      "params": {},
+      "x": 540,
+      "y": 640
+    },
+    {
+      "id": "fija",
+      "type": "sel.surface",
+      "label": "Extremo del cuello",
+      "group": "geometria",
+      "params": {
+        "tol": 15,
+        "dx": 0,
+        "dy": 0,
+        "dz": 1,
+        "cone": 10
+      },
+      "texts": {
+        "mode": "visor",
+        "seeds": "20.5, 0, -30",
+        "faces": ""
+      },
+      "x": 1080,
+      "y": 60
+    },
+    {
+      "id": "mojada",
+      "type": "sel.surface",
+      "label": "Fondo del rebaje",
+      "group": "geometria",
+      "params": {
+        "tol": 15,
+        "dx": 0,
+        "dy": 0,
+        "dz": 1,
+        "cone": 10
+      },
+      "texts": {
+        "mode": "visor",
+        "seeds": "0, 0, 10",
+        "faces": ""
+      },
+      "x": 1080,
+      "y": 620
+    },
+    {
+      "id": "junta",
+      "type": "sim.assembly",
+      "label": "Uni\u00F3n de la brida",
+      "group": "analisis",
+      "params": {
+        "preload": 6000,
+        "mu": 0.15,
+        "fx": 0,
+        "fy": 0,
+        "fz": 0,
+        "p": 10,
+        "h": 0,
+        "close": 0.05,
+        "dw": 0
+      },
+      "texts": {
+        "bolts": "tuerca",
+        "size": "auto",
+        "grade": "8.8",
+        "contact": "rozamiento",
+        "mat1": "in718",
+        "mat2": "in718",
+        "mat3": "proyecto"
+      },
+      "x": 1350,
+      "y": 280
+    }
+  ],
+  "links": [
+    {
+      "from_node": "disco_a",
+      "from_port": "out",
+      "to_node": "u",
+      "to_port": "a"
+    },
+    {
+      "from_node": "cuello_a",
+      "from_port": "out",
+      "to_node": "u",
+      "to_port": "b"
+    },
+    {
+      "from_node": "u",
+      "from_port": "out",
+      "to_node": "hueca",
+      "to_port": "a"
+    },
+    {
+      "from_node": "paso",
+      "from_port": "out",
+      "to_node": "hueca",
+      "to_port": "b"
+    },
+    {
+      "from_node": "taladro",
+      "from_port": "out",
+      "to_node": "taladros",
+      "to_port": "in"
+    },
+    {
+      "from_node": "disco_b",
+      "from_port": "out",
+      "to_node": "tapa",
+      "to_port": "a"
+    },
+    {
+      "from_node": "rebaje",
+      "from_port": "out",
+      "to_node": "tapa",
+      "to_port": "b"
+    },
+    {
+      "from_node": "hueca",
+      "from_port": "out",
+      "to_node": "pieza_a",
+      "to_port": "a"
+    },
+    {
+      "from_node": "taladros",
+      "from_port": "out",
+      "to_node": "pieza_a",
+      "to_port": "b"
+    },
+    {
+      "from_node": "tapa",
+      "from_port": "out",
+      "to_node": "pieza_b",
+      "to_port": "a"
+    },
+    {
+      "from_node": "taladros",
+      "from_port": "out",
+      "to_node": "pieza_b",
+      "to_port": "b"
+    },
+    {
+      "from_node": "pieza_a",
+      "from_port": "out",
+      "to_node": "fija",
+      "to_port": "in"
+    },
+    {
+      "from_node": "pieza_b",
+      "from_port": "out",
+      "to_node": "mojada",
+      "to_port": "in"
+    },
+    {
+      "from_node": "pieza_a",
+      "from_port": "out",
+      "to_node": "junta",
+      "to_port": "a"
+    },
+    {
+      "from_node": "pieza_b",
+      "from_port": "out",
+      "to_node": "junta",
+      "to_port": "b"
+    },
+    {
+      "from_node": "fija",
+      "from_port": "surf",
+      "to_node": "junta",
+      "to_port": "fixed"
+    },
+    {
+      "from_node": "mojada",
+      "from_port": "surf",
+      "to_node": "junta",
+      "to_port": "load"
+    }
+  ],
+  "frames": [],
+  "requirements": [],
+  "display": "disco_a",
+  "settings": {
+    "voxel_mm": "0.3"
+  }
+}

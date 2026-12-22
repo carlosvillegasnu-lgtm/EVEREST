@@ -1,0 +1,157 @@
+{
+  "nodes": [
+    {
+      "id": "bloque",
+      "type": "geo.box",
+      "label": "Bloque",
+      "group": "geometria",
+      "params": {
+        "sx": 100,
+        "sy": 60,
+        "sz": 50,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "tornillo_a",
+      "type": "geo.cylinder",
+      "label": "Paso tornillo A",
+      "group": "geometria",
+      "params": {
+        "d": 12,
+        "h": 50,
+        "x": -15,
+        "y": -20,
+        "z": 0
+      },
+      "x": 0,
+      "y": 200
+    },
+    {
+      "id": "tornillo_b",
+      "type": "geo.cylinder",
+      "label": "Paso tornillo B",
+      "group": "geometria",
+      "params": {
+        "d": 12,
+        "h": 50,
+        "x": 15,
+        "y": 20,
+        "z": 0
+      },
+      "x": 0,
+      "y": 360
+    },
+    {
+      "id": "prohibido",
+      "type": "geo.union",
+      "label": "Zonas prohibidas",
+      "group": "geometria",
+      "params": {},
+      "x": 260,
+      "y": 280
+    },
+    {
+      "id": "manifold",
+      "type": "fl.manifold",
+      "label": "Manifold 1 → 3",
+      "group": "concepto",
+      "params": {
+        "d": 6,
+        "wall": 1.5,
+        "angle": 45,
+        "clearance": 1,
+        "share": 0.5,
+        "cell": 0,
+        "flow": 3,
+        "d_min": 3,
+        "d_max": 8,
+        "split_tol": 5
+      },
+      "texts": {
+        "inlet": "-50, 0, 10",
+        "outlets": "50, 18, 40; 50, -18, 40; 10, 30, 30",
+        "section": "gota",
+        "optimize": "perdida",
+        "fluid": "agua"
+      },
+      "x": 520,
+      "y": 120
+    },
+    {
+      "id": "pieza",
+      "type": "geo.subtract",
+      "label": "Bloque con canales",
+      "group": "geometria",
+      "params": {},
+      "x": 800,
+      "y": 0
+    },
+    {
+      "id": "voladizos",
+      "type": "ana.overhang",
+      "label": "Voladizos",
+      "group": "analisis",
+      "params": {
+        "angle": 45
+      },
+      "x": 1060,
+      "y": 0
+    }
+  ],
+  "links": [
+    {
+      "from_node": "tornillo_a",
+      "from_port": "out",
+      "to_node": "prohibido",
+      "to_port": "a"
+    },
+    {
+      "from_node": "tornillo_b",
+      "from_port": "out",
+      "to_node": "prohibido",
+      "to_port": "b"
+    },
+    {
+      "from_node": "bloque",
+      "from_port": "out",
+      "to_node": "manifold",
+      "to_port": "space"
+    },
+    {
+      "from_node": "prohibido",
+      "from_port": "out",
+      "to_node": "manifold",
+      "to_port": "keepout"
+    },
+    {
+      "from_node": "bloque",
+      "from_port": "out",
+      "to_node": "pieza",
+      "to_port": "a"
+    },
+    {
+      "from_node": "manifold",
+      "from_port": "fluid",
+      "to_node": "pieza",
+      "to_port": "b"
+    },
+    {
+      "from_node": "pieza",
+      "from_port": "out",
+      "to_node": "voladizos",
+      "to_port": "in"
+    }
+  ],
+  "frames": [],
+  "requirements": [],
+  "display": "manifold",
+  "settings": {
+    "voxel_mm": "0.4",
+    "material": "alsi10mg"
+  }
+}

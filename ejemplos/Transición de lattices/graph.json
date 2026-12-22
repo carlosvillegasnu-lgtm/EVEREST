@@ -1,0 +1,62 @@
+{
+  "nodes": [
+    {
+      "id": "cubo",
+      "type": "geo.box",
+      "label": "Cubo",
+      "group": "geometria",
+      "params": {
+        "sx": 60,
+        "sy": 60,
+        "sz": 60,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "lattice",
+      "type": "lat.graded",
+      "label": "Gyroid \u2192 Schwarz P",
+      "group": "geometria",
+      "params": {
+        "blend_a": 15,
+        "blend_b": 45,
+        "cell": 10,
+        "t0": 0.5,
+        "t1": 1.3,
+        "thick_a": 35,
+        "thick_b": 5,
+        "skin": 0,
+        "cx": 0,
+        "cy": 0,
+        "cz": 30
+      },
+      "texts": {
+        "type_a": "gyroid",
+        "type_b": "schwarz_p",
+        "blend": "z",
+        "thick": "radial",
+        "field_name": "energia_deformacion"
+      },
+      "x": 300,
+      "y": 100
+    }
+  ],
+  "links": [
+    {
+      "from_node": "cubo",
+      "from_port": "out",
+      "to_node": "lattice",
+      "to_port": "in"
+    }
+  ],
+  "frames": [],
+  "requirements": [],
+  "display": "lattice",
+  "settings": {
+    "voxel_mm": "0.3"
+  }
+}

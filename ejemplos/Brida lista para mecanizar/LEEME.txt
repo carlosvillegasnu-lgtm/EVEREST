@@ -1,0 +1,1 @@
+STEP exacto de principio a fin: sobreespesor de 1 mm en la base de apoyo (la cara que se mecaniza) y chaflán de 0,5 mm en los taladros. Se exporta a STEP desde el último nodo.

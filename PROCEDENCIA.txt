@@ -1,0 +1,134 @@
+Everest.Core/Units.cs: Units — 2 miembros originales, 0 descompilados
+Everest.Core/Evaluator.cs: NodeResult — 0 miembros originales, 0 descompilados
+Everest.Core/Evaluator.cs: EvalReport — 3 miembros originales, 1 descompilados
+Everest.Core/Evaluator.cs: Evaluator — 1 miembros originales, 13 descompilados
+Everest.Core/Process.cs: ProcessMap — 4 miembros originales, 1 descompilados
+Everest.Core/NodeType.cs: EvalCancel — 1 miembros originales, 1 descompilados
+Everest.Core/NodeType.cs: NodeType — 12 miembros originales, 1 descompilados
+Everest.Core/NodeType.cs: NodeRegistry — 5 miembros originales, 3 descompilados
+Everest.Core/Materials.cs: Material — 0 miembros originales, 0 descompilados
+Everest.Core/Materials.cs: Materials — 2 miembros originales, 0 descompilados
+Everest.Core/Ops.cs: GraphOp — 4 miembros originales, 0 descompilados
+Everest.Core/Ops.cs: ConnectOp — 0 miembros originales, 1 descompilados
+Everest.Core/IResultStore.cs: IResultStore — descompilado entero
+Everest.Core/SetEngineOp.cs: SetEngineOp — descompilado entero
+Everest.Core/Trace.cs: Trace — descompilado entero
+Everest.Core/TraceNow.cs: TraceNow — descompilado entero
+Everest.Core/TraceEvent.cs: TraceEvent — descompilado entero
+Everest.Core/TraceItem.cs: TraceItem — descompilado entero
+Everest.Core/StoredResult.cs: StoredResult — descompilado entero
+Everest.Core/NodeProgress.cs: NodeProgress — descompilado entero
+Everest.Core/PendingException.cs: PendingException — descompilado entero
+Everest.Geometry/Nodes.cs: BoxNode — 6 miembros originales, 1 descompilados
+Everest.Geometry/Nodes.cs: CylinderNode — 5 miembros originales, 1 descompilados
+Everest.Geometry/Nodes.cs: TubeNode — 5 miembros originales, 1 descompilados
+Everest.Geometry/Nodes.cs: SphereNode — 5 miembros originales, 1 descompilados
+Everest.Geometry/Nodes.cs: BooleanNode — 3 miembros originales, 3 descompilados
+Everest.Geometry/Nodes.cs: UnionNode — 3 miembros originales, 1 descompilados
+Everest.Geometry/Nodes.cs: SubtractNode — 3 miembros originales, 2 descompilados
+Everest.Geometry/Nodes.cs: IntersectNode — 3 miembros originales, 1 descompilados
+Everest.Geometry/Nodes.cs: ShellNode — 4 miembros originales, 1 descompilados
+Everest.Geometry/Nodes.cs: OffsetNode — 4 miembros originales, 1 descompilados
+Everest.Geometry/Nodes.cs: FilletNode — 4 miembros originales, 1 descompilados
+Everest.Geometry/Nodes.cs: GeometryNodes — 0 miembros originales, 1 descompilados
+Everest.Geometry/Shapes.cs: Sdf — 4 miembros originales, 0 descompilados
+Everest.Geometry/Supports.cs: SdfStack — 1 miembros originales, 1 descompilados
+Everest.Geometry/Supports.cs: SupportParams — 0 miembros originales, 2 descompilados
+Everest.Geometry/Supports.cs: SupportColumns — 2 miembros originales, 1 descompilados
+Everest.Geometry/Supports.cs: SupportSet — 3 miembros originales, 32 descompilados
+Everest.Geometry/Supports.cs: SupportsNode — 6 miembros originales, 5 descompilados
+Everest.Geometry/Simulation.cs: SimNode — 10 miembros originales, 2 descompilados
+Everest.Geometry/Simulation.cs: StaticAnalysisNode — 5 miembros originales, 3 descompilados
+Everest.Geometry/Simulation.cs: SimNodes — 0 miembros originales, 1 descompilados
+Everest.Geometry/ImportNode.cs: ImportMeshNode — 8 miembros originales, 1 descompilados
+Everest.Geometry/Orientation.cs: Orienter — 7 miembros originales, 1 descompilados
+Everest.Geometry/Surfaces.cs: TriSurface — 18 miembros originales, 1 descompilados
+Everest.Geometry/Brep.cs: BrepShape — 10 miembros originales, 2 descompilados
+Everest.Geometry/Brep.cs: BrepBoxNode — 4 miembros originales, 1 descompilados
+Everest.Geometry/Brep.cs: BrepCylinderNode — 4 miembros originales, 1 descompilados
+Everest.Geometry/Brep.cs: BrepMoveNode — 2 miembros originales, 5 descompilados
+Everest.Geometry/Brep.cs: BrepBooleanNode — 5 miembros originales, 1 descompilados
+Everest.Geometry/Brep.cs: BrepFilletNode — 5 miembros originales, 1 descompilados
+Everest.Geometry/Brep.cs: BrepNodes — 0 miembros originales, 1 descompilados
+Everest.Geometry/SurfaceNodes.cs: SurfaceTools — 6 miembros originales, 1 descompilados
+Everest.Geometry/Manifold.cs: SweptChannels — 1 miembros originales, 1 descompilados
+Everest.Geometry/Manifold.cs: ManifoldNode — 10 miembros originales, 2 descompilados
+Everest.Geometry/Slicing.cs: MarchingSquares — 2 miembros originales, 1 descompilados
+Everest.Geometry/Slicing.cs: Layer — 0 miembros originales, 0 descompilados
+Everest.Geometry/Slicing.cs: Slicer — 2 miembros originales, 8 descompilados
+Everest.Geometry/Slicing.cs: SliceNode — 6 miembros originales, 3 descompilados
+Everest.Geometry/Transforms.cs: MeshOps — 3 miembros originales, 1 descompilados
+Everest.Geometry/Transforms.cs: TransformNode — 5 miembros originales, 1 descompilados
+Everest.Geometry/Transforms.cs: MirrorNode — 5 miembros originales, 1 descompilados
+Everest.Geometry/Transforms.cs: LinearPatternNode — 5 miembros originales, 1 descompilados
+Everest.Geometry/Transforms.cs: PolarPatternNode — 5 miembros originales, 1 descompilados
+Everest.Geometry/Analysis.cs: OverhangNode — 4 miembros originales, 2 descompilados
+Everest.Geometry/Analysis.cs: ThinWallsNode — 4 miembros originales, 1 descompilados
+Everest.Geometry/NodeDocs.cs: NodeDocs — 0 miembros originales, 3 descompilados
+Everest.Geometry/Solid.cs: Solid — 7 miembros originales, 1 descompilados
+Everest.Geometry/Solid.cs: GeometryKernel — 3 miembros originales, 3 descompilados
+Everest.Geometry/Isogrids.cs: IsogridNode — 7 miembros originales, 1 descompilados
+Everest.Geometry/Isogrids.cs: ConformalLatticeNode — 7 miembros originales, 1 descompilados
+Everest.Geometry/ProcessSim.cs: Npy — 2 miembros originales, 1 descompilados
+Everest.Geometry/ProcessSim.cs: ProcessSimNode — 9 miembros originales, 1 descompilados
+Everest.Geometry/ProcessSim.cs: CalibrationNode — 9 miembros originales, 2 descompilados
+Everest.Geometry/ProcessSim.cs: PredeformNode — 8 miembros originales, 2 descompilados
+Everest.Geometry/MeshExport.cs: MeshExport — 2 miembros originales, 3 descompilados
+Everest.Geometry/Engine.cs: Engine — 6 miembros originales, 4 descompilados
+Everest.Geometry/ParallelImplicit.cs: ParallelImplicit — 1 miembros originales, 6 descompilados
+Everest.Geometry/Lattices.cs: GradedLatticeNode — 4 miembros originales, 7 descompilados
+Everest.Geometry/Lattices.cs: StrutLatticeNode — 6 miembros originales, 1 descompilados
+Everest.Geometry/Lattices.cs: InfillNode — 5 miembros originales, 1 descompilados
+Everest.Geometry/Build.cs: MachineProfile — 2 miembros originales, 0 descompilados
+Everest.Geometry/Build.cs: BuildPlate — 6 miembros originales, 2 descompilados
+Everest.Geometry/Build.cs: Prep — 5 miembros originales, 3 descompilados
+Everest.Geometry/Build.cs: MachineNode — 8 miembros originales, 2 descompilados
+Everest.Geometry/StudyText.cs: StudyText — descompilado entero
+Everest.Geometry/PartMesh.cs: PartMesh — descompilado entero
+Everest.Geometry/GradedField.cs: GradedField — descompilado entero
+Everest.Geometry/TopologyNode.cs: TopologyNode — descompilado entero
+Everest.Geometry/SupportWall.cs: SupportWall — descompilado entero
+Everest.Geometry/BrepRepeatNode.cs: BrepRepeatNode — descompilado entero
+Everest.Geometry/StudySetup.cs: StudySetup — descompilado entero
+Everest.Geometry/StudyCondition.cs: StudyCondition — descompilado entero
+Everest.Geometry/ValidationNode.cs: ValidationNode — descompilado entero
+Everest.Geometry/Cfd.cs: Cfd — descompilado entero
+Everest.Geometry/AssemblyNode.cs: AssemblyNode — descompilado entero
+Everest.Geometry/StudyReport.cs: StudyReport — descompilado entero
+Everest.Geometry/ViewMesh.cs: ViewMesh — descompilado entero
+Everest.Geometry/Pk.cs: Pk — descompilado entero
+Everest.Geometry/EvfWriter.cs: EvfWriter — descompilado entero
+Everest.Geometry/SupportCone.cs: SupportCone — descompilado entero
+Everest.Geometry/ResultStore.cs: ResultStore — descompilado entero
+Everest.Geometry/LatticeTable.cs: LatticeTable — descompilado entero
+Everest.Geometry/LatticeChecks.cs: LatticeChecks — descompilado entero
+Everest.Geometry/TreeSupport.cs: TreeSupport — descompilado entero
+Everest.Geometry/StudyNode.cs: StudyNode — descompilado entero
+Everest.Geometry/HomogenizeNode.cs: HomogenizeNode — descompilado entero
+Everest.Geometry/IGradedEvaluator.cs: IGradedEvaluator — descompilado entero
+Everest.Geometry/StudyCase.cs: StudyCase — descompilado entero
+Everest.Geometry/FluidTopologyNode.cs: FluidTopologyNode — descompilado entero
+Everest.Geometry/BrepSphereNode.cs: BrepSphereNode — descompilado entero
+Everest.Geometry/EnginePool.cs: EnginePool — descompilado entero
+Everest.Geometry/SupportRegion.cs: SupportRegion — descompilado entero
+Everest.Geometry/RebuildNode.cs: RebuildNode — descompilado entero
+Everest.Geometry/LatticeMaterial.cs: LatticeMaterial — descompilado entero
+Everest.Geometry/BrepTubeNode.cs: BrepTubeNode — descompilado entero
+Everest.Geometry/SupportBranch.cs: SupportBranch — descompilado entero
+Everest.Api/Program.cs: programa principal (instrucciones de nivel superior), descompilado
+Everest.Api/EverestService.cs: EverestService — 29 miembros originales, 29 descompilados
+Everest.Api/EverestService.cs: EvalProgress — 1 miembros originales, 2 descompilados
+Everest.Api/Program.cs: Program — descompilado entero
+Everest.Api/SectionRequest.cs: SectionRequest — descompilado entero
+Everest.Api/ExploreSweep.cs: ExploreSweep — descompilado entero
+Everest.Api/StepUpdate.cs: StepUpdate — descompilado entero
+Everest.Api/ExploreRequest.cs: ExploreRequest — descompilado entero
+Everest.Api/Portable.cs: Portable — descompilado entero
+Everest.Api/Explorer.cs: Explorer — descompilado entero
+Everest.Api/Benchmark.cs: Benchmark — descompilado entero
+Everest.Api/LibraryInfo.cs: LibraryInfo — descompilado entero
+Everest.Api/Verification.cs: Verification — descompilado entero
+Everest.Api/Libraries.cs: Libraries — descompilado entero
+Everest.Mcp/Program.cs: programa principal (instrucciones de nivel superior), descompilado
+Everest.Mcp/Program.cs: Program — descompilado entero
+Everest.Mcp/SherpaTools.cs: SherpaTools — descompilado entero

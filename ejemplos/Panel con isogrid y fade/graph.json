@@ -1,0 +1,116 @@
+{
+  "nodes": [
+    {
+      "id": "placa",
+      "type": "geo.box",
+      "label": "Placa",
+      "group": "geometria",
+      "params": {
+        "sx": 200,
+        "sy": 120,
+        "sz": 6,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "cara",
+      "type": "sel.surface",
+      "label": "Cara superior",
+      "group": "geometria",
+      "params": {
+        "tol": 15,
+        "dx": 0,
+        "dy": 0,
+        "dz": 1,
+        "cone": 10
+      },
+      "texts": {
+        "mode": "visor",
+        "seeds": "10, 10, 6",
+        "faces": ""
+      },
+      "x": 280,
+      "y": 0
+    },
+    {
+      "id": "isogrid",
+      "type": "lat.isogrid",
+      "label": "Isogrid",
+      "group": "geometria",
+      "params": {
+        "cell": 20,
+        "w": 1.6,
+        "h": 3.5,
+        "node_r": 2,
+        "frame": 4,
+        "helix": 30,
+        "rot": 0,
+        "cx": 0,
+        "cy": 0,
+        "cz": 0,
+        "fade_a": 20,
+        "fade_b": 90,
+        "w1": 1,
+        "cell1": 20
+      },
+      "texts": {
+        "pattern": "isogrid",
+        "mode": "rebajar",
+        "mapping": "plana",
+        "axis": "z",
+        "fade": "radial",
+        "field_name": "von_mises"
+      },
+      "x": 560,
+      "y": 100
+    },
+    {
+      "id": "voladizos",
+      "type": "ana.overhang",
+      "label": "Voladizos",
+      "group": "analisis",
+      "params": {
+        "angle": 45
+      },
+      "x": 840,
+      "y": 100
+    }
+  ],
+  "links": [
+    {
+      "from_node": "placa",
+      "from_port": "out",
+      "to_node": "cara",
+      "to_port": "in"
+    },
+    {
+      "from_node": "placa",
+      "from_port": "out",
+      "to_node": "isogrid",
+      "to_port": "in"
+    },
+    {
+      "from_node": "cara",
+      "from_port": "surf",
+      "to_node": "isogrid",
+      "to_port": "surf"
+    },
+    {
+      "from_node": "isogrid",
+      "from_port": "out",
+      "to_node": "voladizos",
+      "to_port": "in"
+    }
+  ],
+  "frames": [],
+  "requirements": [],
+  "display": "isogrid",
+  "settings": {
+    "voxel_mm": "0.4",
+    "material": "alsi10mg"
+  }
+}

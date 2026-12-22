@@ -1,0 +1,127 @@
+{
+  "nodes": [
+    {
+      "id": "espacio",
+      "type": "geo.box",
+      "label": "Espacio de diseño",
+      "group": "geometria",
+      "params": {
+        "sx": 100,
+        "sy": 36,
+        "sz": 60,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "agujero",
+      "type": "geo.cylinder",
+      "label": "Paso vertical de un tornillo (prohibido)",
+      "group": "geometria",
+      "params": {
+        "d": 14,
+        "h": 60,
+        "x": 15,
+        "y": 0,
+        "z": 0
+      },
+      "x": 0,
+      "y": 260
+    },
+    {
+      "id": "estudio",
+      "type": "sim.study",
+      "label": "Estudio: dos casos de carga",
+      "group": "analisis",
+      "params": {
+        "h": 3,
+        "auto": 1
+      },
+      "texts": {
+        "type": "estatica",
+        "conditions": "[{\"id\": \"a\", \"name\": \"Pared\", \"kind\": \"fijo\", \"seeds\": [[-50, 0, 30]]}, {\"id\": \"b\", \"name\": \"Carga vertical\", \"kind\": \"fuerza\", \"seeds\": [[50, 0, 5]], \"vector\": [0, 0, -3000]}, {\"id\": \"c\", \"name\": \"Carga lateral\", \"kind\": \"fuerza\", \"seeds\": [[50, 0, 5]], \"vector\": [0, 800, 0]}]",
+        "cases": "[{\"name\": \"Vertical\", \"weight\": 2, \"conditions\": [\"a\", \"b\"]}, {\"name\": \"Lateral\", \"weight\": 1, \"conditions\": [\"a\", \"c\"]}]"
+      },
+      "x": 300,
+      "y": 0
+    },
+    {
+      "id": "opt",
+      "type": "opt.topology",
+      "label": "Máxima rigidez al 25 %",
+      "group": "analisis",
+      "params": {
+        "volume": 25,
+        "overhang": 1,
+        "iterations": 60,
+        "cells": 20000
+      },
+      "texts": {
+        "objective": "rigidez",
+        "build": "+z",
+        "symmetry": "y"
+      },
+      "x": 600,
+      "y": 100
+    },
+    {
+      "id": "validacion",
+      "type": "sim.validate",
+      "label": "Validación de la pieza optimizada",
+      "group": "analisis",
+      "params": {
+        "h": 1.5
+      },
+      "x": 900,
+      "y": 100
+    }
+  ],
+  "links": [
+    {
+      "from_node": "espacio",
+      "from_port": "out",
+      "to_node": "estudio",
+      "to_port": "part"
+    },
+    {
+      "from_node": "espacio",
+      "from_port": "out",
+      "to_node": "opt",
+      "to_port": "design"
+    },
+    {
+      "from_node": "estudio",
+      "from_port": "study",
+      "to_node": "opt",
+      "to_port": "study"
+    },
+    {
+      "from_node": "agujero",
+      "from_port": "out",
+      "to_node": "opt",
+      "to_port": "exclude"
+    },
+    {
+      "from_node": "opt",
+      "from_port": "out",
+      "to_node": "validacion",
+      "to_port": "part"
+    },
+    {
+      "from_node": "estudio",
+      "from_port": "study",
+      "to_node": "validacion",
+      "to_port": "study"
+    }
+  ],
+  "frames": [],
+  "requirements": [],
+  "display": "opt",
+  "settings": {
+    "voxel_mm": "0.4",
+    "material": "ti64"
+  }
+}

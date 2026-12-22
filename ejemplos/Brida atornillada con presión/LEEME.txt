@@ -1,0 +1,1 @@
+Una tapa atornillada a una brida con cuello, con 8 M6 a 6000 N y 10 MPa dentro. EVEREST encuentra solo los agujeros que coinciden y pone los tornillos; primero aprieta y después aplica la presión. Mira la fuerza en cada tornillo, la presión de contacto y la zona de la junta que se abre. Prueba a bajar la precarga a 1000 N para ver cómo se abre. Tarda alrededor de un minuto.

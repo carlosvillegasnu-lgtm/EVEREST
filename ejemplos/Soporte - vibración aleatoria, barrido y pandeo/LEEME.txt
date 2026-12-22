@@ -1,0 +1,1 @@
+Un soporte anclado a una pared sometido a la vibración aleatoria de un lanzador (PSD típica, eje Z, 3 % de amortiguamiento) y a un barrido senoidal de 1 g; y una columna de 150 mm a compresión para ver su carga crítica de pandeo frente a la de Euler.

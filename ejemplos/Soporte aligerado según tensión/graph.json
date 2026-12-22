@@ -1,0 +1,167 @@
+{
+  "nodes": [
+    {
+      "id": "brida",
+      "type": "brep.import_step",
+      "label": "Brida (STEP)",
+      "group": "geometria",
+      "params": {},
+      "texts": {
+        "path": "brida.step"
+      },
+      "x": 0,
+      "y": 160
+    },
+    {
+      "id": "taladros",
+      "type": "sel.surface",
+      "label": "Taladros: fijaci\u00F3n",
+      "group": "geometria",
+      "params": {
+        "tol": 15,
+        "dx": 0,
+        "dy": 0,
+        "dz": 1,
+        "cone": 10
+      },
+      "texts": {
+        "mode": "visor",
+        "seeds": "34, 20, 3; -26, 20, 3; 34, -20, 3; -26, -20, 3",
+        "faces": ""
+      },
+      "x": 280,
+      "y": 0
+    },
+    {
+      "id": "tapa",
+      "type": "sel.surface",
+      "label": "Tapa: carga",
+      "group": "geometria",
+      "params": {
+        "tol": 15,
+        "dx": 0,
+        "dy": 0,
+        "dz": 1,
+        "cone": 10
+      },
+      "texts": {
+        "mode": "visor",
+        "seeds": "0, 0, 36",
+        "faces": ""
+      },
+      "x": 280,
+      "y": 300
+    },
+    {
+      "id": "estatico",
+      "type": "sim.static",
+      "label": "Est\u00E1tico 2 kN",
+      "group": "analisis",
+      "params": {
+        "fx": 500,
+        "fy": 0,
+        "fz": -2000,
+        "p": 0,
+        "fx2": 0,
+        "fy2": 0,
+        "fz2": 0,
+        "p2": 0,
+        "h": 0,
+        "E": 0,
+        "nu": 0,
+        "yield": 0
+      },
+      "x": 560,
+      "y": 100
+    },
+    {
+      "id": "lattice",
+      "type": "lat.graded",
+      "label": "Lattice seg\u00FAn tensi\u00F3n",
+      "group": "geometria",
+      "params": {
+        "blend_a": 6,
+        "blend_b": 30,
+        "cell": 6,
+        "t0": 0.5,
+        "t1": 1.5,
+        "thick_a": 0,
+        "thick_b": 0,
+        "skin": 1,
+        "cx": 0,
+        "cy": 0,
+        "cz": 0
+      },
+      "texts": {
+        "type_a": "gyroid",
+        "type_b": "diamond",
+        "blend": "z",
+        "thick": "campo",
+        "field_name": "energia_deformacion"
+      },
+      "x": 860,
+      "y": 200
+    }
+  ],
+  "links": [
+    {
+      "from_node": "brida",
+      "from_port": "out",
+      "to_node": "taladros",
+      "to_port": "in"
+    },
+    {
+      "from_node": "brida",
+      "from_port": "out",
+      "to_node": "tapa",
+      "to_port": "in"
+    },
+    {
+      "from_node": "brida",
+      "from_port": "out",
+      "to_node": "estatico",
+      "to_port": "part"
+    },
+    {
+      "from_node": "taladros",
+      "from_port": "surf",
+      "to_node": "estatico",
+      "to_port": "fixed"
+    },
+    {
+      "from_node": "tapa",
+      "from_port": "surf",
+      "to_node": "estatico",
+      "to_port": "load"
+    },
+    {
+      "from_node": "brida",
+      "from_port": "out",
+      "to_node": "lattice",
+      "to_port": "in"
+    },
+    {
+      "from_node": "estatico",
+      "from_port": "field",
+      "to_node": "lattice",
+      "to_port": "field"
+    }
+  ],
+  "frames": [],
+  "requirements": [
+    {
+      "id": "req1",
+      "name": "Coeficiente de seguridad",
+      "node": "estatico",
+      "metric": "safety_factor",
+      "criterion": "\u003E=",
+      "value": 2,
+      "tolerance": 0
+    }
+  ],
+  "display": "lattice",
+  "settings": {
+    "voxel_mm": "0.5",
+    "material": "ti64"
+  }
+}

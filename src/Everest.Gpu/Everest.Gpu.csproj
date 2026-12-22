@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Everest.Core\Everest.Core.csproj" />
+    <ProjectReference Include="..\Everest.Geometry\Everest.Geometry.csproj" />
+    <PackageReference Include="ILGPU" Version="1.5.3" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,125 @@
+{
+  "nodes": [
+    {
+      "id": "brida",
+      "type": "brep.import_step",
+      "label": "Brida (STEP)",
+      "group": "geometria",
+      "params": {},
+      "texts": {
+        "path": "brida.step"
+      },
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "mecanizar",
+      "type": "sel.surface",
+      "label": "Base de apoyo",
+      "group": "geometria",
+      "params": {
+        "tol": 15,
+        "dx": 0,
+        "dy": 0,
+        "dz": 1,
+        "cone": 10
+      },
+      "texts": {
+        "mode": "visor",
+        "seeds": "30, 0, 0",
+        "faces": ""
+      },
+      "x": 280,
+      "y": 0
+    },
+    {
+      "id": "sobreespesor",
+      "type": "brep.allowance",
+      "label": "Sobreespesor 1 mm",
+      "group": "proceso",
+      "params": {
+        "t": 1
+      },
+      "x": 560,
+      "y": 0
+    },
+    {
+      "id": "taladros",
+      "type": "sel.surface",
+      "label": "Taladros",
+      "group": "geometria",
+      "params": {
+        "tol": 15,
+        "dx": 0,
+        "dy": 0,
+        "dz": 1,
+        "cone": 10
+      },
+      "texts": {
+        "mode": "visor",
+        "seeds": "34, 20, 3; -26, 20, 3; 34, -20, 3; -26, -20, 3",
+        "faces": ""
+      },
+      "x": 820,
+      "y": 160
+    },
+    {
+      "id": "chaflan",
+      "type": "brep.fillet",
+      "label": "Chafl\u00E1n taladros",
+      "group": "geometria",
+      "params": {
+        "r": 0.5
+      },
+      "texts": {
+        "kind": "chaflan"
+      },
+      "x": 1100,
+      "y": 60
+    }
+  ],
+  "links": [
+    {
+      "from_node": "brida",
+      "from_port": "out",
+      "to_node": "mecanizar",
+      "to_port": "in"
+    },
+    {
+      "from_node": "brida",
+      "from_port": "out",
+      "to_node": "sobreespesor",
+      "to_port": "in"
+    },
+    {
+      "from_node": "mecanizar",
+      "from_port": "surf",
+      "to_node": "sobreespesor",
+      "to_port": "surf"
+    },
+    {
+      "from_node": "sobreespesor",
+      "from_port": "out",
+      "to_node": "taladros",
+      "to_port": "in"
+    },
+    {
+      "from_node": "sobreespesor",
+      "from_port": "out",
+      "to_node": "chaflan",
+      "to_port": "in"
+    },
+    {
+      "from_node": "taladros",
+      "from_port": "surf",
+      "to_node": "chaflan",
+      "to_port": "surf"
+    }
+  ],
+  "frames": [],
+  "requirements": [],
+  "display": "chaflan",
+  "settings": {
+    "voxel_mm": "0.3"
+  }
+}

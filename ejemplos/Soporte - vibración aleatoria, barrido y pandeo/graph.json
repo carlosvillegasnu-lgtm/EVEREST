@@ -1,0 +1,149 @@
+{
+  "nodes": [
+    {
+      "id": "base",
+      "type": "geo.box",
+      "label": "Placa de anclaje",
+      "group": "geometria",
+      "params": {
+        "sx": 80,
+        "sy": 30,
+        "sz": 6
+      },
+      "x": 0,
+      "y": 60
+    },
+    {
+      "id": "nervio",
+      "type": "geo.box",
+      "label": "Nervio",
+      "group": "geometria",
+      "params": {
+        "sx": 6,
+        "sy": 30,
+        "sz": 40,
+        "x": 37
+      },
+      "x": 0,
+      "y": 200
+    },
+    {
+      "id": "soporte",
+      "type": "geo.union",
+      "label": "Soporte",
+      "group": "geometria",
+      "params": {},
+      "x": 220,
+      "y": 120
+    },
+    {
+      "id": "aleatoria",
+      "type": "sim.study",
+      "label": "Vibración aleatoria de lanzador (eje Z)",
+      "group": "analisis",
+      "params": {
+        "h": 2,
+        "auto": 1,
+        "modes": 10,
+        "damping": 3
+      },
+      "texts": {
+        "type": "aleatoria",
+        "psd": "20 0.0044; 100 0.0044; 300 0.01; 700 0.01; 2000 0.0026",
+        "conditions": "[{\"id\": \"a\", \"name\": \"Pared\", \"kind\": \"fijo\", \"seeds\": [[-40, 0, 3]]}, {\"id\": \"g\", \"name\": \"Dirección Z\", \"kind\": \"gravedad\", \"vector\": [0, 0, 1]}]"
+      },
+      "x": 480,
+      "y": 0
+    },
+    {
+      "id": "armonica",
+      "type": "sim.study",
+      "label": "Barrido senoidal 1 g (eje Z)",
+      "group": "analisis",
+      "params": {
+        "h": 2,
+        "auto": 1,
+        "modes": 10,
+        "damping": 3,
+        "f_min": 20,
+        "f_max": 3000
+      },
+      "texts": {
+        "type": "armonica",
+        "conditions": "[{\"id\": \"a\", \"name\": \"Pared\", \"kind\": \"fijo\", \"seeds\": [[-40, 0, 3]]}, {\"id\": \"g\", \"name\": \"Base a 1 g\", \"kind\": \"gravedad\", \"vector\": [0, 0, 1]}]"
+      },
+      "x": 480,
+      "y": 160
+    },
+    {
+      "id": "columna",
+      "type": "geo.box",
+      "label": "Columna 10 × 10 × 150",
+      "group": "geometria",
+      "params": {
+        "sx": 10,
+        "sy": 10,
+        "sz": 150,
+        "x": 120
+      },
+      "x": 0,
+      "y": 340
+    },
+    {
+      "id": "pandeo",
+      "type": "sim.study",
+      "label": "Pandeo de la columna",
+      "group": "analisis",
+      "params": {
+        "h": 3,
+        "auto": 1,
+        "modes": 3
+      },
+      "texts": {
+        "type": "pandeo",
+        "conditions": "[{\"id\": \"a\", \"name\": \"Base\", \"kind\": \"fijo\", \"seeds\": [[120, 0, 0]]}, {\"id\": \"b\", \"name\": \"Carga de compresión\", \"kind\": \"fuerza\", \"seeds\": [[120, 0, 150]], \"vector\": [0, 0, -1000]}]"
+      },
+      "x": 480,
+      "y": 340
+    }
+  ],
+  "links": [
+    {
+      "from_node": "base",
+      "from_port": "out",
+      "to_node": "soporte",
+      "to_port": "a"
+    },
+    {
+      "from_node": "nervio",
+      "from_port": "out",
+      "to_node": "soporte",
+      "to_port": "b"
+    },
+    {
+      "from_node": "soporte",
+      "from_port": "out",
+      "to_node": "aleatoria",
+      "to_port": "part"
+    },
+    {
+      "from_node": "soporte",
+      "from_port": "out",
+      "to_node": "armonica",
+      "to_port": "part"
+    },
+    {
+      "from_node": "columna",
+      "from_port": "out",
+      "to_node": "pandeo",
+      "to_port": "part"
+    }
+  ],
+  "frames": [],
+  "requirements": [],
+  "display": "aleatoria",
+  "settings": {
+    "voxel_mm": "0.3",
+    "material": "alsi10mg"
+  }
+}

@@ -1,0 +1,1 @@
+Calibra la simulación de proceso con una probeta en voladizo (escribe en «Calibración» cuánto sube la punta en tu máquina; aquí va un valor de ejemplo, 0,5 mm) y usa la máquina calibrada para predeformar una placa fina de 80 × 20 × 3 mm que se curvaría al soltarla. El nodo «Predeformar» devuelve la pieza compensada y cuánto se desvía antes y después.

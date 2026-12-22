@@ -1,0 +1,1 @@
+Espacio de diseño de 100 × 36 × 60 mm sujeto a una pared, con una carga vertical (peso 2) y una lateral (peso 1) en el extremo. La optimización topológica deja el 25 % del material, autoportante para LPBF construyendo en +Z, simétrico en Y y sin invadir el paso vertical de un tornillo. La validación final repite el estudio sobre la pieza lisa resultante.

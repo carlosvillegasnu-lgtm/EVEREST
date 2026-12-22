@@ -1,0 +1,1 @@
+Viga de 64 mm rellena de un lattice cuya celda crece de 5 a 8 mm y cuya pared adelgaza de 1,0 a 0,6 mm a lo largo, pasando de gyroid a diamante en el centro sin romperse. Primero se estudia como material equivalente (rápido) y luego se valida con la geometría real del lattice.

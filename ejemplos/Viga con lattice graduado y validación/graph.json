@@ -1,0 +1,115 @@
+{
+  "nodes": [
+    {
+      "id": "viga",
+      "type": "geo.box",
+      "label": "Viga",
+      "group": "geometria",
+      "params": {
+        "sx": 64,
+        "sy": 16,
+        "sz": 14,
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "lattice",
+      "type": "lat.graded",
+      "label": "Gyroid graduado",
+      "group": "geometria",
+      "params": {
+        "cell": 5,
+        "cell1": 8,
+        "cell_a": -32,
+        "cell_b": 32,
+        "t0": 1.0,
+        "t1": 0.6,
+        "thick_a": -32,
+        "thick_b": 32,
+        "skin": 0,
+        "min_wall": 0.4,
+        "blend_a": -6,
+        "blend_b": 6
+      },
+      "texts": {
+        "type_a": "gyroid",
+        "type_b": "diamond",
+        "blend": "x",
+        "cell_by": "x",
+        "thick": "x"
+      },
+      "x": 300,
+      "y": 100
+    },
+    {
+      "id": "rapido",
+      "type": "sim.study",
+      "label": "Estudio con material equivalente",
+      "group": "analisis",
+      "params": {
+        "h": 1.5,
+        "auto": 1
+      },
+      "texts": {
+        "type": "estatica",
+        "conditions": "[{\"id\": \"a\", \"name\": \"Raíz\", \"kind\": \"fijo\", \"seeds\": [[-32, 0, 7]]}, {\"id\": \"b\", \"name\": \"Punta\", \"kind\": \"fuerza\", \"seeds\": [[32, 0, 7]], \"vector\": [0, 0, -150]}]"
+      },
+      "x": 600,
+      "y": 0
+    },
+    {
+      "id": "detalle",
+      "type": "sim.validate",
+      "label": "Validación con el lattice real",
+      "group": "analisis",
+      "params": {
+        "h": 0.65
+      },
+      "x": 600,
+      "y": 200
+    }
+  ],
+  "links": [
+    {
+      "from_node": "viga",
+      "from_port": "out",
+      "to_node": "lattice",
+      "to_port": "in"
+    },
+    {
+      "from_node": "viga",
+      "from_port": "out",
+      "to_node": "rapido",
+      "to_port": "part"
+    },
+    {
+      "from_node": "lattice",
+      "from_port": "material",
+      "to_node": "rapido",
+      "to_port": "material"
+    },
+    {
+      "from_node": "lattice",
+      "from_port": "out",
+      "to_node": "detalle",
+      "to_port": "part"
+    },
+    {
+      "from_node": "rapido",
+      "from_port": "study",
+      "to_node": "detalle",
+      "to_port": "study"
+    }
+  ],
+  "frames": [],
+  "requirements": [],
+  "display": "lattice",
+  "settings": {
+    "voxel_mm": "0.4",
+    "material": "ti64"
+  }
+}
