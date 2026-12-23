@@ -204,6 +204,8 @@ def _params(GH, d):
                 grupos[i] = (t.upper(), n)
     for o in d.Objects:
         g = grupos.get(o.InstanceGuid)
+        if isinstance(o, GH.Kernel.Special.GH_ColourSwatch):
+            continue
         if isinstance(o, GH.Kernel.IGH_Param):
             n = g[1] if g else o.NickName
             if o.SourceCount == 0 and not (g and g[0] == "RH_OUT"):

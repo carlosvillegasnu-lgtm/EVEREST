@@ -113,6 +113,26 @@ def reglado(w1, w2):
     return t.Shape()
 
 
+def reglado_gota(m1, r1, gota1, m2, r2, gota2, ang=45.0):
+    """Transición reglada entre dos secciones con las mismas cuatro aristas, cada una en gota o redonda."""
+    def alambre(m, r, gota):
+        f = math.radians(90 - ang)
+        a = BRepBuilderAPI_MakeWire()
+        en = lambda g: P(m.p(r * math.cos(g), r * math.sin(g)))
+        arco = lambda g0, g1: BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(en(g0), en((g0 + g1) / 2), en(g1)).Value()).Edge()
+        a.Add(arco(-math.pi / 2, f))
+        if gota:
+            cumbre = P(m.p(0.0, r / math.cos(math.radians(ang))))
+            a.Add(BRepBuilderAPI_MakeEdge(en(f), cumbre).Edge())
+            a.Add(BRepBuilderAPI_MakeEdge(cumbre, en(math.pi - f)).Edge())
+        else:
+            a.Add(arco(f, math.pi / 2))
+            a.Add(arco(math.pi / 2, math.pi - f))
+        a.Add(arco(math.pi - f, 1.5 * math.pi))
+        return a.Wire()
+    return reglado(alambre(m1, r1, gota1), alambre(m2, r2, gota2))
+
+
 def cilindro(p, e, r, L):
     return BRepPrimAPI_MakeCylinder(gp_Ax2(P(p), D(e)), r, L).Shape()
 
@@ -180,6 +200,9 @@ class Constructor:
                 b = b - e * fin if i == len(ts) - 1 else b
                 if (b - a) @ e < 1e-6:
                     continue
+                if gota and abs(e[2]) > 0.999 and len(ts) > 1:
+                    self._vertical(ts, i, a, b, e, r, ro, nom_e, nom_i)
+                    continue
                 m = Marco(a, e)
                 tumbado = inclinacion(e) < self.ang - 0.5
                 if tumbado:
@@ -188,7 +211,7 @@ class Constructor:
                     w = contorno(m, ro, gota, False, ang=self.ang)
                 self.fuera(recto(w, b - a), nom_e)
                 if tumbado:
-                    self._ventanas(a, b, e, ro)
+                    self._ventanas(k, a, b, e, ro)
                 self.dentro(recto(contorno(m, r, gota, ang=self.ang), b - a), nom_i)
             else:
                 _, a, b, ea, eb, c, n, g = tr
@@ -210,7 +233,26 @@ class Constructor:
                     self._quilla(b if ia <= ib else a, eb if ia <= ib else -ea, ro, nom_e)
         return ro
 
-    def _ventanas(self, a, b, e, ro):
+    def _vertical(self, ts, i, a, b, e, r, ro, nom_e, nom_i):
+        """Recta vertical de un tramo en gota: ya no necesita techo, así que pasa a redonda nada más dejar el codo."""
+        codos = [ts[j] for j in (i - 1, i + 1) if 0 <= j < len(ts)]
+        L = _norma(b - a)
+        l = min(1.6 * r, 0.9 * L / len(codos))
+        for t in codos:
+            _, qa, qb, ea, eb, _, _, _ = t
+            antes = i > 0 and t is ts[i - 1]
+            o, av, tum = (qb, e, ea) if antes else (qa, -e, eb)
+            m = Marco(o, av, -tum * np.sign(e[2]))           # la cumbre de la gota, girada con el codo, queda hacia el tramo tumbado
+            self.fuera(reglado_gota(m, ro, True, m.en(o + av * l), ro, False, self.ang), nom_e)
+            self.dentro(reglado_gota(m, r, True, m.en(o + av * l), r, False, self.ang), nom_i)
+            if antes:
+                a = a + e * l
+            else:
+                b = b - e * l
+        self.fuera(cilindro(a, e, ro, _norma(b - a)), nom_e)
+        self.dentro(cilindro(a, e, r, _norma(b - a)), nom_i)
+
+    def _ventanas(self, k, a, b, e, ro):
         """Aligera las almas altas con huecos de techo a dos aguas, que se imprimen sin soporte."""
         poste, zocalo = 2.0 * self.alma, 5.0
         L = _norma(b - a)
@@ -232,7 +274,26 @@ class Constructor:
                 pts = [z(0, 0), z(w, 0), z(w / 2, min(w / 2 * tg, alto))]
             else:                                            # esquinas de abajo en chaflán
                 pts = [z(r, 0), z(w - r, 0), z(w, r), z(w, recta), z(w / 2, alto), z(0, recta), z(0, r)]
-            self.huecos.append(Pieza(prisma(pts, lado), "Exterior ventana"))
+            self.huecos.append((k, o + lado / 2, e, w, zocalo, zocalo + alto, _norma(lado) / 2, Pieza(prisma(pts, lado), "Exterior ventana")))
+
+    def ventanas_libres(self, E, d, esp):
+        """Las ventanas que no se acercan a ningún otro tramo: una ventana no puede morder la pared de un canal que pasa por delante."""
+        libres = []
+        for k, o, e, w, z0, z1, medio, pieza in self.huecos:
+            n = np.cross(Z, e)
+            choca = False
+            for j, (pts, *_) in enumerate(E):
+                if j == k:
+                    continue
+                r = (d[j] / 2 + esp[j]) / math.cos(math.radians(self.ang)) + self.alma / 2
+                for a, b in zip(pts[:-1], pts[1:]):
+                    X = np.linspace(a, b, max(2, int(_norma(np.subtract(b, a))) + 1)) - o
+                    q = np.stack([X @ e, X @ n, X[:, 2]], 1)
+                    q -= np.clip(q, [0, -medio, z0], [w, medio, z1])
+                    choca |= bool(np.linalg.norm(q, axis=1).min() < r)
+            if not choca:
+                libres.append(pieza)
+        return libres
 
     def _quilla(self, o, e, ro, nombre):
         """Remate de la gota invertida al acabar el codo: se afila hasta desaparecer en el tubo, siempre por encima del ángulo mínimo."""
@@ -295,8 +356,13 @@ class Constructor:
             self.fuera(recto(contorno(m1, R, False, True, h, self.alma, self.ang), e * prof), f"Exterior {nom}")
             mf = m1.en(fondo)
             # mismas aristas en las dos secciones: la transición es reglada
-            self.fuera(self._apoyado(mf, m2, R, ro, h, gota, f"Exterior {nom}"), f"Exterior {nom}")
-            self.dentro(self._lofts(mf, m2, rp, r, g_piloto or gota), f"Canal {nom}")
+            self.fuera(self._apoyado(mf, m2, R, ro, h), f"Exterior {nom}")
+            if g_piloto or gota:
+                self.dentro(reglado_gota(mf, rp, g_piloto or gota, m2, r, gota, self.ang), f"Canal {nom}")
+                # el techo del canal asoma por encima del cono de la boca: lo cubre otro igual, una pared más ancho
+                self.fuera(reglado_gota(mf, rp + t, True, m2, ro, gota, self.ang), f"Exterior {nom}")
+            else:
+                self.dentro(cono(mf.o, mf.e, rp, r, _norma(m2.o - mf.o)), f"Canal {nom}")
         else:
             self.fuera(cilindro(pos, e, R, prof), f"Exterior {nom}")
             self.fuera(cono(fondo, e, R, ro, largo_cono), f"Exterior {nom}")
@@ -313,12 +379,7 @@ class Constructor:
             tapa = Pieza(recto(w, e * (s + 0.01)), f"Cara {nom}")
         return {"nombre": nom, "d_piloto": 2 * rp, "piloto": Pieza(piloto, f"Canal {nom}"), "broca": broca, "tapa": tapa}
 
-    def _lofts(self, m1, m2, r1, r2, gota):
-        if not gota:
-            return cono(m1.o, m1.e, r1, r2, _norma(m2.o - m1.o))
-        return reglado(contorno(m1, r1, True, ang=self.ang), contorno(m2, r2, True, ang=self.ang))
-
-    def _apoyado(self, m1, m2, R, ro, h, gota, nombre):
+    def _apoyado(self, m1, m2, R, ro, h):
         """Transición de la boca al tramo, las dos apoyadas en la placa. Las secciones tienen las mismas aristas."""
         def w(m, r):
             f = math.radians(90 - self.ang)
@@ -352,10 +413,7 @@ class Constructor:
             return a.Wire()
         if h < max(R, ro) * math.sin(math.radians(90 - self.ang)):
             raise ValueError("Boca demasiado cerca de la placa para apoyarla")
-        s = reglado(alambre(m1, R), alambre(m2, ro))
-        if gota:                                             # el tramo lleva techo: se prolonga hasta el fondo de la boca
-            self.fuera(recto(contorno(Marco(m2.o, -m2.e), ro, True, ang=self.ang), m1.o - m2.o), nombre)
-        return s
+        return reglado(alambre(m1, R), alambre(m2, ro))
 
     # ---------------------------------------------------------------- nudos
 

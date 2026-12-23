@@ -257,8 +257,9 @@ def construir(enc, perfil, sis, pr, bocas, ancl, sol, K=None, nudos_con=None, ca
     if lo[2] < -1e-3:                                        # nada por debajo de la placa
         fuera = union.restar(fuera, [union.Pieza(geo.bloque([-500, -500, lo[2] - 5], [sis.tam[0] + 500, sis.tam[1] + 500, 0]), "Base")], "cortar por la placa")
     cuerpo = union.unificar(union.restar(fuera, [dentro]))
-    if c.huecos:
-        cuerpo = union.restar(cuerpo, c.huecos, "aligerar las almas")
+    huecos = c.ventanas_libres([x[0:1] for x in E], d, esp)
+    if huecos:
+        cuerpo = union.restar(cuerpo, huecos, "aligerar las almas")
     t2 = time.time()
     final = union.restar(cuerpo, [x for h in herr for x in h["broca"]] + taladros, "taladrar las bocas y los anclajes")
     final = union.unificar(final)
@@ -269,6 +270,9 @@ def construir(enc, perfil, sis, pr, bocas, ancl, sol, K=None, nudos_con=None, ca
         raise ValueError(f"La pieza ha salido en {f['solidos']} trozos en lugar de uno")
     if not f["valido"]:
         raise ValueError("El sólido final no es válido")
+    a, b = union.caja(final.forma)
+    f["min"], f["max"] = a.tolist(), b.tolist()
+    f["se_sale_mm"] = float(max((-a).max(), (b - sis.tam).max(), 0.0))
     return dict(final=final, impreso=impreso, dentro=dentro, ficha=f, ficha_impreso=union.ficha(impreso), nudos=c.fichas, espesores=esp, espesor_nudos=tn, espesor_regla=regla,
                 gota=gota, zonas=zonas, pilotos={h["nombre"]: h["d_piloto"] for h in herr}, E=E, tiempos={"nudos_s": round(t1 - t0, 1), "union_s": round(t2 - t1, 1), "acabado_s": round(time.time() - t2, 1)})
 
@@ -283,8 +287,11 @@ def disenar(enc, cal=None, K=None, semilla=1, rapido=False, solo=None, sol=None,
     cands = None
     if sol is None:
         cands = tr.resolver(pr, semilla, rapido, solo)
-        if cands[0]["castigo"] > 0.3:                        # otra semilla antes de rendirse
-            cands = tr.resolver(pr, semilla + 7, False, solo)
+        for i in (0, 7):                                     # antes de rendirse: nudos más cortos y otra semilla
+            if cands[0]["castigo"] > 0.3:
+                pr.compacto = True
+                cands = tr.resolver(pr, semilla + i, False, solo)
+        cands[0]["compacto"] = pr.compacto
         sol = cands[0]
         if sol["castigo"] > 0.3:
             m = {}
@@ -292,6 +299,7 @@ def disenar(enc, cal=None, K=None, semilla=1, rapido=False, solo=None, sol=None,
             peor = sorted(m.items(), key=lambda x: -x[1])[:3]
             raise ValueError("No hay un recorrido fabricable en ese espacio: " + "; ".join(f"{q} (faltan {v:.0f} mm)" for q, v in peor)
                              + ". Amplía el espacio, separa las bocas o baja el caudal")
+    pr.compacto = sol.get("compacto", False)
     pr.fijar_alturas(sol["alturas"])
     with cu:
         g = construir(enc, perfil, sis, pr, bocas, ancl, sol, K, nudos_con, calidad)

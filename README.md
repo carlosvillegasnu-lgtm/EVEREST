@@ -5,6 +5,11 @@ paramétrico y determinista. Proyecto personal de exploración.
 
 Documento de estructura: https://claude.ai/artifact/TuH2M3z6DC7xJUBP2svbes
 
+## De un texto o un croquis a la pieza
+Escribe qué necesitas («manifold de agua a 25 L/min y 12 bar, 4 salidas arriba…») y EVEREST diseña la pieza con reglas de
+física y de fabricación, la simula, la corrige y entrega un solo `.stp`: caras simples exactas y nudos orgánicos, unidos.
+Rhino y Grasshopper, si están instalados, trabajan en segundo plano. Guía: [docs/ENCARGOS.md](docs/ENCARGOS.md).
+
 ## Estructura del repositorio (prevista)
 
 | Carpeta | Contenido |
@@ -13,6 +18,8 @@ Documento de estructura: https://claude.ai/artifact/TuH2M3z6DC7xJUBP2svbes
 | `src/Everest.Geometry` | Nodos de geometría sobre PicoGK |
 | `src/Everest.Api` | API ASP.NET Core + WebSocket + servidor MCP para Sherpa |
 | `src/Everest.Jobs` | Cola de trabajos y ejecutores |
+| `motor/` | Motor Python: OpenCascade, mallado, FEA y CFD; en `everest_engine/ingenieria`, las reglas de diseño |
+| `ui-encargo/` | Pantalla del encargo: texto o croquis → pieza |
 | `ui/` | Interfaz TypeScript + React + Vite, visor three.js, editor de nodos |
 | `workers/` | Trabajadores Python (uv): OCCT, CoolProp, Cantera, Open3D… |
 | `tests/` | Pruebas xUnit y casos de referencia |
@@ -46,12 +53,13 @@ Sherpa usa Everest a través de `app\Everest.Mcp.exe` (servidor MCP). En la app 
 ```
 
 Reinicia la app de Claude. Con Everest abierto, Sherpa tiene estas herramientas: `catalogo`, `estado`, `aplicar`,
-`deshacer`, `rehacer`, `paso_proceso`, `exportar_stl`, `exportar` (STEP, STL, 3MF, CLI, VTU) y `capa`. Todo lo que hace aparece en el registro como «Sherpa».
+`deshacer`, `rehacer`, `paso_proceso`, `exportar_stl`, `exportar` (STEP, STL, 3MF, CLI, VTU), `capa` y, para diseñar desde un
+texto o un croquis, `encargo_leer`, `encargo_generar`, `encargo_estado`, `encargo_al_lienzo`, `reglas` y `grasshopper_leer`. Todo lo que hace aparece en el registro como «Sherpa».
 
 ## Desarrollo
 - Núcleo: `dotnet watch --project src/Everest.Api` (necesita .NET 10 SDK).
 - Interfaz: `cd ui && npm install && npm run dev` (http://localhost:5173, recarga en caliente).
-- Pruebas: `dotnet test`.
+- Pruebas: `dotnet test` y, para las reglas de diseño, `cd motor && python -m unittest discover -s pruebas`.
 - Versión para Windows: `dotnet publish src/Everest.Api -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o app` (igual para `src/Everest.Mcp`).
 
 ## Reglas

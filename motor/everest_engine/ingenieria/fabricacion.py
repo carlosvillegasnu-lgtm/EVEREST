@@ -51,6 +51,9 @@ ROSCAS_G = {"G1/8": (9.728, 8.8, 9.0), "G1/4": (13.157, 11.8, 12.0), "G3/8": (16
 TORNILLOS = {"M4": (4.5, 7.0), "M5": (5.5, 8.5), "M6": (6.6, 10.0), "M8": (9.0, 13.0), "M10": (11.0, 16.0), "M12": (13.5, 18.0)}
 
 
+TOLERANCIA_ESPACIO = 0.2                # mm que la pieza puede asomar del espacio pedido
+
+
 def perfil(proceso, material, cambios=None):
     """Perfil completo del encargo: proceso + material + lo que el usuario haya cambiado."""
     if proceso not in PROCESOS:

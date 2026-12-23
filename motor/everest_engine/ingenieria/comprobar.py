@@ -7,6 +7,7 @@ import numpy as np
 
 from .. import brep, progress, study
 from ..io import read_tris
+from . import fabricacion as fab
 from . import geometria as geo
 from . import union
 from .trazado import _norma, _u
@@ -275,7 +276,6 @@ def impresion(dis, enc):
     lo, hi = T.reshape(-1, 3).min(0), T.reshape(-1, 3).max(0)
     vol = union.volumen(g["impreso"].forma) / 1000
     base = float(A[(np.abs(T[:, :, 2]).max(1) < 1e-3)].sum())
-    from . import fabricacion as fab
     pl = perfil["placa"]
     margen = fab.cabe_en_maquina(*(hi - lo), *pl, perfil["holgura_borde"])
     t = espesor(dis)
@@ -283,12 +283,12 @@ def impresion(dis, enc):
             "area_total_mm2": float(A.sum()), "contacto_placa_mm2": base, "volumen_cm3": vol, "masa_impresa_g": vol * perfil["mat"]["rho"],
             "tamano_mm": (hi - lo).tolist(), "margen_maquina_mm": margen, "horas": vol / perfil["velocidad_cm3_h"] if perfil["velocidad_cm3_h"] else None,
             "pared_min_real_mm": t["min"], "pared_p1_mm": t["p1"], "pared_min_pedida_mm": perfil["pared_min"], "punto_pared_min": t["punto"],
-            "cumple": float(A[malo].sum()) < 0.005 * float(A.sum()) and margen >= 0 and t["p1"] >= 0.9 * perfil["pared_min"] and t["min"] >= 0.7 * perfil["pared_min"]}
+            "cumple": float(A[malo].sum()) < 0.005 * float(A.sum()) and margen >= 0 and g["ficha"]["se_sale_mm"] <= fab.TOLERANCIA_ESPACIO
+            and not any(n["aviso"] for n in g["nudos"]) and t["p1"] >= 0.9 * perfil["pared_min"] and t["min"] >= 0.7 * perfil["pared_min"]}
 
 
 def mecanizado(dis, enc):
     """Bloque taladrado: brocas al alcance, paredes que quedan, amarres necesarios y material que se quita."""
-    from . import fabricacion as fab
     from .trazado import dist_segmentos
     g, perfil = dis["pieza"], dis["perfil"]
     lo, hi = np.array(g["bloque"]["min"]), np.array(g["bloque"]["max"])

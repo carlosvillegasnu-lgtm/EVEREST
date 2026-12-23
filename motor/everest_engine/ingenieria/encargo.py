@@ -297,6 +297,8 @@ def completar(datos):
         supone("caudal_l_min", 20.0, "Caudal no indicado: 20 L/min")
     if d["temperatura_c"] is None:
         supone("temperatura_c", 20.0, "Temperatura no indicada: 20 °C")
+    if isinstance(d["espacio"], (list, tuple)):
+        d["espacio"] = {"min": [0, 0, 0], "max": list(d["espacio"])}
     if d["espacio"] is None:
         supone("espacio", {"min": [0, 0, 0], "max": [200, 100, 80]}, "Espacio no indicado: 200 × 100 × 80 mm")
     lo, hi = np.array(d["espacio"]["min"], float), np.array(d["espacio"]["max"], float)
@@ -304,13 +306,21 @@ def completar(datos):
         raise ValueError("El espacio disponible es demasiado pequeño: al menos 15 mm en cada dirección")
     d["espacio"] = {"min": lo.tolist(), "max": hi.tolist()}
     if d["velocidad_max"] is None:
-        v = 60.0 if d["fluido"]["rho"] < 300 else 5.0
-        supone("velocidad_max", v, f"Velocidad máxima en los canales: {v:g} m/s (práctica habitual)")
+        if d["fluido"]["rho"] < 300:
+            v, por = 60.0, "práctica habitual en gases, sin contrastar"
+        elif "aceite" in _llano(d["fluido"]["nombre"]):
+            v, por = (4.5, "guía de líneas de presión hasta 35 bar, 15 pies/s") if d["presion_bar"] <= 35 else (6.0, "guía de líneas de presión de más de 35 bar, 20 pies/s")
+        else:
+            v, por = 5.0, "práctica habitual, sin contrastar"
+        supone("velocidad_max", v, f"Velocidad máxima en los canales: {v:g} m/s ({por})")
+
+    if d["caudal_l_min"] <= 0 or d["presion_bar"] < 0 or d["seguridad"] < 1:
+        raise ValueError("El caudal tiene que ser positivo, la presión no negativa y el coeficiente de seguridad al menos 1")
 
     # bocas: de la forma corta (cara, número, paso) a posiciones
     from .fisica import diametro_por_velocidad
     q = d["caudal_l_min"] / 60000
-    ent, sal = datos.get("_entrada") or {}, datos.get("_salidas") or {}
+    ent, sal, anc = _formas_cortas(d, datos, lo, hi)
     if d["salidas"] is None:
         n = sal.get("n")
         if n is None:
@@ -363,10 +373,10 @@ def completar(datos):
         for b in bocas[i + 1:]:
             if np.allclose(a["dir"], b["dir"]) and np.linalg.norm(np.subtract(a["pos"], b["pos"])) < (a["d_boca"] + b["d_boca"]) / 2 + 1:
                 raise ValueError(f"{a['nombre']} y {b['nombre']} se pisan: sepáralas o usa una rosca menor")
+    d["obstaculos"] = [_obstaculo(o, i) for i, o in enumerate(d["obstaculos"] or [])]
     if d["anclajes"] is None:
-        a = datos.get("_anclajes") or {}
-        n = a.get("n")
-        t = a.get("tornillo")
+        n = anc.get("n")
+        t = anc.get("tornillo")
         if n is None:
             n = 2 if hi[0] - lo[0] < 120 else 4
             sup.append(f"Anclajes no indicados: {n} en la base")
@@ -381,10 +391,65 @@ def completar(datos):
             raise ValueError(f"{a['nombre']}: tornillo «{a['tornillo']}» no disponible ({', '.join(fab.TORNILLOS)})")
         a["d_paso"], a["d_cabeza"] = fab.TORNILLOS[a["tornillo"]]
         a["pos"] = [float(a["pos"][0]), float(a["pos"][1]), float(lo[2])]
-    if d["caudal_l_min"] <= 0 or d["presion_bar"] < 0 or d["seguridad"] < 1:
-        raise ValueError("El caudal tiene que ser positivo, la presión no negativa y el coeficiente de seguridad al menos 1")
     d["supuestos"] = sup
     return d
+
+
+def _obstaculo(o, i):
+    """Columna vertical (x, y, d) o caja (min, max). Lo que no se entiende se rechaza: una zona prohibida ignorada es una pieza inservible."""
+    nom = o.get("nombre", f"Obstáculo {i + 1}")
+    try:
+        if o.get("tipo", "caja") == "caja" and "min" in o:
+            a, b = np.array(o["min"], float), np.array(o["max"], float)
+            if a.shape != (3,) or b.shape != (3,) or np.any(b <= a):
+                raise ValueError
+            return {"tipo": "caja", "min": a.tolist(), "max": b.tolist(), "nombre": nom}
+        r = {"tipo": "cilindro", "x": float(o["x"]), "y": float(o["y"]), "d": float(o["d"]), "nombre": nom}
+        if o.get("tipo", "cilindro") != "cilindro" or r["d"] <= 0:
+            raise ValueError
+        return r
+    except (KeyError, TypeError, ValueError):
+        raise ValueError(f"{nom}: tiene que ser una columna vertical (x, y, d) o una caja (min, max)") from None
+
+
+def _formas_cortas(d, datos, lo, hi):
+    """Bocas y anclajes como los da una persona o quien lee su croquis: «4 en la cara de arriba cada 45 mm», o la cara y un punto.
+    Devuelve lo que falta por colocar; lo que ya trae posición se queda en d."""
+    def cara(c):
+        c = _llano(str(c))
+        if c not in CARAS:
+            raise ValueError(f"Cara desconocida «{c}»: usa {', '.join(CARAS)}")
+        return c
+
+    def corta(x):
+        r = {k: v for k, v in x.items() if k not in ("cara", "caras") and v is not None}
+        cs = x.get("caras") or ([x["cara"]] if x.get("cara") else [])
+        return {**r, "caras": [cara(c) for c in cs]}
+
+    def boca(b):
+        b = dict(b)
+        if "dir" not in b:
+            if not b.get("cara"):
+                raise ValueError("Una boca con posición necesita también su cara")
+            eje, s = CARAS[cara(b.pop("cara"))]
+            b["dir"] = [float(s) if i == eje else 0.0 for i in range(3)]
+            b["pos"] = [float(v) for v in b["pos"]]
+            b["pos"][eje] = float(hi[eje] if s > 0 else lo[eje])
+        b.pop("cara", None)
+        return b
+    ent, sal, anc = datos.get("_entrada") or {}, datos.get("_salidas") or {}, datos.get("_anclajes") or {}
+    if isinstance(d["entrada"], dict):
+        if "pos" in d["entrada"]:
+            d["entrada"] = boca(d["entrada"])
+        else:
+            ent, d["entrada"] = {**ent, **corta(d["entrada"])}, None
+    if isinstance(d["salidas"], dict):
+        sal, d["salidas"] = {**sal, **corta(d["salidas"])}, None
+    elif isinstance(d["salidas"], list):
+        d["salidas"] = [boca(b) for b in d["salidas"]]
+    if isinstance(d["anclajes"], dict):
+        anc, d["anclajes"] = {**anc, **d["anclajes"]}, None
+    return ent, sal, anc
 
 
 def _colocar(caras, n, paso, altura, lo, hi, rosca, perfil, sup, media=False):

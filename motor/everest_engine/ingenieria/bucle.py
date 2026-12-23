@@ -18,6 +18,7 @@ from . import comprobar as co
 from . import fisica as fis
 from . import manifold as mf
 from . import trazado as tr
+from . import union
 from .trazado import _u, angulo
 
 
@@ -65,9 +66,10 @@ def _ajusta_z(dis, c, zcal):
     return z
 
 
-def _corrige_espesores(f, g, K, pmin):
+def _corrige_espesores(f, g, K, pmin, antes):
     """Factor sobre la regla de espesor de cada zona: sube donde la tensión pasa de la admisible y baja, hasta el mínimo del
-    proceso, donde sobra."""
+    proceso, donde sobra. «antes» guarda espesor y tensión de la vuelta anterior: con dos medidas se sabe cuánto responde cada
+    zona (junto a un nudo la tensión baja mucho menos que 1/t) y la corrección no se queda corta."""
     K, cambia = dict(K), False
     adm = f["sigma_adm_mpa"]
     for z, v in f["zonas"].items():
@@ -75,8 +77,12 @@ def _corrige_espesores(f, g, K, pmin):
             continue
         s = v["p999"] / (0.95 * adm)
         t = (g["espesores"] if z.startswith("tramo") else g["espesor_nudos"])[int(z.split()[1])]
+        m = 1 / 0.9                                          # σ ∝ t^−m; de partida, casi como en un tubo a presión
+        if z in antes and t > 1.03 * antes[z][0]:
+            m = min(max(math.log(antes[z][1] / v["p999"]) / math.log(t / antes[z][0]), 0.35), m)
+        antes[z] = (t, v["p999"])
         if s > 1.0:
-            n = t * min(s ** 0.9, 1.7)
+            n = t * min(s ** (1 / m), 1.7)
         elif s < 0.8 and t > pmin * 1.02:
             n = max(t * max(s ** 0.6, 0.8), pmin)
         else:
@@ -113,8 +119,9 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
     aviso = aviso or (lambda t, p: progress.report(t, p))
     from .. import foam
     con_cfd = con_cfd and bool(foam.available())
-    hist, K, zcal, sol = [], {}, None, None
-    mejor = cands = None
+    hist, K, zcal, sol, antes = [], {}, None, None, {}
+    mejor = cands = c = None
+    vol_c, d_c, v_c, avisos = 1.0, None, 0, []
     t0 = time.time()
     for v in range(1, vueltas + 1):
         paso = (v - 1) / vueltas
@@ -128,7 +135,10 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
         aviso(f"Vuelta {v}: resistencia (FEA)", paso + 0.3 / vueltas)
         f = co.fea(dis, enc, carpeta, nombre=f"fea{v}") if con_fea else None
         aviso(f"Vuelta {v}: caudales (CFD)", paso + 0.6 / vueltas)
-        c = co.cfd(dis, enc, carpeta, nombre=f"cfd{v}") if con_cfd else None
+        vol = union.volumen(dis["pieza"]["dentro"].forma)
+        if c is None or abs(vol / vol_c - 1) > 1e-3 or not np.allclose(d_c, sol["d"]):     # si solo han cambiado las paredes, el CFD vale
+            c = co.cfd(dis, enc, carpeta, nombre=f"cfd{v}") if con_cfd else None
+            vol_c, d_c, v_c = vol, sol["d"], v
         obj = pr.q / pr.q.sum()
         x1d, p1d = tr.reparto(pr, sol["red"], dis["pieza"]["E"], sol["d"], zcal)
         e = {"vuelta": v, "diametros_mm": sol["d"].tolist(), "espesores_mm": [float(t) for t in dis["pieza"]["espesores"]],
@@ -141,7 +151,7 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
             desv = float(np.abs(np.array(c["reparto"]) / obj - 1).max() * 100) if len(obj) > 1 else 0.0
             pmax = enc["perdida_max_bar"]
             e.update(reparto=c["reparto"], desviacion_reparto_pct=desv, perdida_pa=c["perdida_pa"], reparto_cumple=desv <= enc["reparto_tol_pct"],
-                     perdida_cumple=pmax is None or c["perdida_pa"] / 1e5 <= pmax, cfd_estable=c["converge"])
+                     perdida_cumple=pmax is None or c["perdida_pa"] / 1e5 <= pmax, cfd_estable=c["converge"], cfd_de_vuelta=v_c)
         e["segundos"] = round(time.time() - t0, 1)
         hist.append(e)
         bien = im["cumple"] and e.get("resistencia_cumple", True) and e.get("reparto_cumple", True) and e.get("perdida_cumple", True)
@@ -150,24 +160,26 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
             json.dump(hist, h, ensure_ascii=False, indent=1, default=float)
         falta = _falta(e, enc)
         if mejor is None or bien or falta < mejor[0]:
-            mejor = (falta, v, dis, f, c, im, zcal, K)
+            mejor = (falta, v, dis, f, c, im, zcal, K, v_c)
         if bien or v == vueltas:
             break
         cambia = False
         if f:
-            K, cambia = _corrige_espesores(f, dis["pieza"], K, dis["perfil"]["pared_min"])
+            K, cambia = _corrige_espesores(f, dis["pieza"], K, dis["perfil"]["pared_min"], antes)
         if c and not (e["reparto_cumple"] and e["perdida_cumple"]):
             zcal = _calibra(dis, c, zcal)
             d = dis.get("reequilibra", lambda *a: tr.equilibrar(pr, *a, cerca=3.0))(sol["red"], sol["N"], sol["d"], zcal)
             r = tr.evaluar(pr, sol["red"], sol["N"], d, zcal)
-            if r["castigo"] < 0.3:
+            if r["castigo"] < 0.3 and not np.allclose(d, sol["d"]):
                 sol = {**sol, "d": d, **r}
                 cambia = True
+            if r["desequilibrio"] > enc["reparto_tol_pct"]:
+                avisos = [f"Con este trazado el reparto no baja del {r['desequilibrio']:.0f} % de desvío: " + "; ".join(tr.limitados(pr, sol["red"], d))]
         if not cambia:
             break
-    _, v, dis, f, c, im, zcal, K = mejor                     # si ninguna cumple del todo, la que menos se aleja
+    _, v, dis, f, c, im, zcal, K, v_c = mejor                     # si ninguna cumple del todo, la que menos se aleja
     sol = dis["sol"]
     x1d, p1d = tr.reparto(dis["pr"], sol["red"], dis["pieza"]["E"], dis["sol"]["d"], _calibra(dis, c, zcal)) if c else tr.reparto(dis["pr"], sol["red"], dis["pieza"]["E"], dis["sol"]["d"], zcal)
     hist[v - 1]["perdida_corregida_pa"] = p1d                   # la del CFD con el rozamiento sin sesgo
-    return {"diseno": dis, "candidatos": cands, "historial": hist, "vuelta": v, "cumple": hist[v - 1]["cumple"], "fea": f, "cfd": c, "impresion": im, "zcal": zcal.tolist(), "K": K}
+    return {"diseno": dis, "candidatos": cands, "historial": hist, "vuelta": v, "cumple": hist[v - 1]["cumple"], "fea": f, "cfd": c, "impresion": im, "avisos": [] if hist[v - 1]["cumple"] else avisos, "cfd_de_vuelta": v_c, "zcal": zcal.tolist(), "K": K}
 

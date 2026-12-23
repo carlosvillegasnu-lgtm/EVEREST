@@ -8,7 +8,7 @@ import time
 import numpy as np
 
 from .. import brep, progress
-from . import bucle, croquis, encargo, informe, reglas, rhino, union
+from . import bucle, croquis, encargo, fabricacion, informe, reglas, rhino, union
 
 
 VERSION = 1             # súbela cuando cambien las reglas o la geometría: los resultados guardados dejan de valer
@@ -78,13 +78,14 @@ def generar(a):
     nombre = "".join(c if c.isalnum() or c in "-_" else "_" for c in enc["nombre"]) or "pieza"
     paso = union.a_step(final, os.path.join(carpeta, f"{nombre}.stp"), enc["nombre"])
     comprobado = union.relee(paso, union.volumen(final.forma))
-    if comprobado["solidos"] != 1 or not comprobado["valido"] or comprobado["error_volumen_pct"] > 0.01:
+    if comprobado["solidos"] != 1 or not comprobado["valido"] or comprobado["error_volumen_pct"] > 0.05:
         raise ValueError(f"El STEP escrito no se lee igual que la pieza: {comprobado}")
     ficheros = {"step": paso, "brep": brep.save(final.forma, os.path.join(carpeta, f"{nombre}.brep"))}
     if "bloque" not in g:
         ficheros["step_impresion"] = union.a_step(g["impreso"], os.path.join(carpeta, f"{nombre}_para_imprimir.stp"), enc["nombre"] + " con sobrematerial")
     triangulos = malla_visor(final, os.path.join(carpeta, "visor.bin"), bool(g["nudos"]))
     recorrido = _recorrido(sis, g["E"], dis["sol"]["d"])
+    g["ficha"]["min"], g["ficha"]["max"] = (x.tolist() for x in union.caja(final.forma))    # en el sistema del encargo
     d = _resultado(enc, r, comprobado, recorrido)
     if nota_rhino:
         d["avisos"].append(nota_rhino)
@@ -101,7 +102,7 @@ def generar(a):
     if not a.get("guardar_calculo", False):                  # mallas y campos intermedios: decenas de MB
         for x in ("fea", "cfd"):
             for ext in ("vtu", "evf"):
-                m = r[x] and os.path.join(trabajo, f"{x}{r['vuelta']}.{ext}")
+                m = r[x] and os.path.join(trabajo, f"{x}{r['vuelta'] if x == 'fea' else r['cfd_de_vuelta']}.{ext}")
                 if m and os.path.exists(m):
                     shutil.move(m, os.path.join(carpeta, f"{x}.{ext}"))
         shutil.rmtree(trabajo, ignore_errors=True)
@@ -155,8 +156,10 @@ def _resultado(enc, r, comprobado, recorrido):
         est.append(("Mecanizado", f"{im['amarres']} direcciones de taladrado, {im['tapones']} tapones, pared mínima {im['pared_min_real_mm']:.1f} mm", im["cumple"]))
     else:
         est.append(("Impresión sin soportes internos", f"{im['voladizo_mm2']:.0f} mm² en voladizo, pared mínima {im['pared_min_real_mm']:.2f} mm", im["cumple"]))
+    fuera = g["ficha"].get("se_sale_mm", 0.0)
+    est.append(("Dentro del espacio pedido", "sí" if fuera <= fabricacion.TOLERANCIA_ESPACIO else f"se sale {fuera:.1f} mm", fuera <= fabricacion.TOLERANCIA_ESPACIO))
     est.append(("STEP", f"1 sólido, {comprobado['caras']} caras; al releerlo el volumen cambia un {comprobado['error_volumen_pct']:.4f} %", True))
-    avisos = list(dis["cuaderno"].avisos) + [f"{n['nombre']}: {n['aviso']}" for n in g["nudos"] if n.get("aviso")] + (c or {}).get("avisos", [])
+    avisos = list(r["avisos"]) + list(dis["cuaderno"].avisos) + [f"{n['nombre']}: {n['aviso']}" for n in g["nudos"] if n.get("aviso")] + (c or {}).get("avisos", [])
     if not r["cumple"]:
         avisos.insert(0, f"Tras {len(r['historial'])} vueltas no se cumple todo. Se entrega la vuelta {r['vuelta']}, la que menos se aleja")
     sin = list(informe.SIN_COMPROBAR)

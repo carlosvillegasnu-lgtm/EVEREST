@@ -124,7 +124,7 @@ def a_nurbs(f, lo, hi, parche, tolerancia=0.03, visible=None):
         V, Q = rebuild._best_cage(campo_, sdf, g, lo, parche)
     m = tolerancia * 0.6
     with span(LIB, "superficie más lisa dentro de la tolerancia"):
-        C, M, _, _ = subd.fit(V, Q, campo_, lambda X: np.full(len(X), -m), lambda X: np.full(len(X), m), iters=40)
+        C, M, _, _ = subd.fit(V, Q, campo_, lambda X: np.full(len(X), -m), lambda X: np.full(len(X), m), iters=40, best=True)
         redes = subd.polish((M @ C).reshape(-1, 4, 4, 3), Q, len(C))
         X = subd.points(redes).reshape(-1, 3)
         d = f(X)

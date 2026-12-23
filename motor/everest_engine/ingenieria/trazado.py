@@ -39,8 +39,9 @@ def angulo(a, b):
 
 # ---------------------------------------------------------------- recorridos permitidos
 
-def ruta(A, B, n, R, amin):
-    """Puntos de A (nudo) a B (base de una boca que mira hacia n), con el último trozo sobre el eje de la boca."""
+def ruta(A, B, n, R, amin, recto=0.5):
+    """Puntos de A (nudo) a B (base de una boca que mira hacia n), con el último trozo sobre el eje de la boca y, tras el codo
+    a una boca vertical, al menos «recto» mm derechos."""
     D = B - A
     if abs(n[2]) > 0.5:
         h = math.hypot(D[0], D[1])
@@ -53,11 +54,11 @@ def ruta(A, B, n, R, amin):
         c = R * 0.5
         for _ in range(4):
             a = math.atan2(max(v - c, 1e-6), h)
-            c = R * math.tan((math.pi / 2 - a) / 2) + 0.5
+            c = R * math.tan((math.pi / 2 - a) / 2) + recto
         if (v - c) / h >= t45 - 1e-9:
             return [A, B - n * c, B]
         # tumbado por la placa y luego a 45°
-        c = R * math.tan(math.radians((90 - amin) / 2)) + 0.5
+        c = R * math.tan(math.radians((90 - amin) / 2)) + recto
         sube = (v - c) / t45
         if sube > 2.2 * R and h - sube > 0.5 * R:
             return [A, A + u * (h - sube), B - n * c, B]
@@ -210,6 +211,7 @@ class Problema:
         self.material = perfil["mat"]
         self.adm = fis.tension_admisible(self.material["sy"], self.material["su"], enc["seguridad"], enc["temperatura_c"], self.material["T_max"])
         self.p_mpa = enc["presion_bar"] / 10
+        self.compacto = False                                # nudos más cortos: solo si con los normales no cabe
         self.f_roz = 1.0                                     # solo se toca al comparar con el CFD (ver bucle.SESGO_CFD)
 
     def grupos_libres(self):
@@ -246,26 +248,31 @@ class Problema:
         cono = max(b["d_boca"] / 2 - d / 2 - t, b["d_taladro"] / 2 - d / 2, 0.5)
         return np.asarray(b["pos"], float) - n * (b["prof"] + cono), cono
 
+    def recto(self, d):
+        """Recta mínima tras un codo hacia la vertical: la que necesita un canal en gota para volver a ser redondo."""
+        return 0.45 * d if d > self.p.get("d_circular_max", 1e9) else 0.5
+
     # -------- geometría de los ejes para unas posiciones de nudo y unos diámetros
     def ejes(self, red, N, d):
         out = []
         for k, (o, dest) in enumerate(red.tramos):
             t = self.pared(d[k])
             R = max(1.5 * d[k], d[k] / 2 + t + 1.0)
+            recto = self.recto(d[k])
             if o is None and dest[0] == "s":                 # directo: de la entrada a la salida
                 a, _ = self.base_boca(self.bocas[0], d[k], t)
                 b, _ = self.base_boca(self.bocas[1 + dest[1]], d[k], t)
                 n = np.asarray(self.bocas[0]["dir"], float)
-                A = a - n * (R + 1.0)
-                pts = [a, A] + ruta(A, b, np.asarray(self.bocas[1 + dest[1]]["dir"], float), R, self.amin)[1:]
+                A = a - n * (R + 0.5 + recto)
+                pts = [a, A] + ruta(A, b, np.asarray(self.bocas[1 + dest[1]]["dir"], float), R, self.amin, recto)[1:]
             elif o is None:
                 b, _ = self.base_boca(self.bocas[0], d[k], t)
-                pts = ruta(N[dest[1]], b, np.asarray(self.bocas[0]["dir"], float), R, self.amin)[::-1]
+                pts = ruta(N[dest[1]], b, np.asarray(self.bocas[0]["dir"], float), R, self.amin, recto)[::-1]
             elif dest[0] == "n":
                 pts = ruta_libre(N[o], N[dest[1]], self.amin)
             else:
                 b, _ = self.base_boca(self.bocas[1 + dest[1]], d[k], t)
-                pts = ruta(N[o], b, np.asarray(self.bocas[1 + dest[1]]["dir"], float), R, self.amin)
+                pts = ruta(N[o], b, np.asarray(self.bocas[1 + dest[1]]["dir"], float), R, self.amin, recto)
             out.append(([np.asarray(p, float) for p in pts], R, t))
         return out
 
@@ -280,7 +287,13 @@ class Problema:
             dirs.append(_u(pts[1] - pts[0])); ro.append(d[h] / 2 + t)
         r = max(ro)
         s = min((angulo(a, b) for a, b in itertools.combinations(dirs, 2)), default=180.0)
-        return min(max(2.6 * r, r / math.sin(math.radians(max(s, 8.0)) / 2) * 1.1 + 0.6 * r), 5.5 * r), s, dirs
+        m = math.radians(max(s, 8.0)) / 2
+        L = max(2.0 * r, r / math.tan(m) * 1.1 + 0.8 * r) if self.compacto else max(2.6 * r, r / math.sin(m) * 1.1 + 0.6 * r)
+        return min(L, 5.5 * r), s, dirs
+
+    def bulto(self, r, t, techo):
+        """Hasta dónde llega el material alrededor de un eje: a los lados y hacia abajo, y hacia arriba (con techo a dos aguas, más)."""
+        return r + t, (r + t) / math.cos(math.radians(self.amin)) if techo else r + t
 
     def perdidas(self, red, E, d, q=None, zcal=None):
         """Pérdida de presión total de cada tramo (Pa), con el reparto q."""
@@ -345,6 +358,11 @@ class Problema:
             if motivos is not None and v > 0:
                 motivos[que] = motivos.get(que, 0.0) + float(v)
             return v
+        lo, hi = self.caja
+
+        def sale(p, lado, arriba):
+            nonlocal c
+            c += causa("se sale del espacio disponible", float(np.maximum(lo + lado - p, 0).sum() + np.maximum(p + np.array([lado, lado, arriba]) - hi, 0).sum()))
         segs = []                                            # (a, b, radio exterior, tramo)
         ro = [d[k] / 2 + E[k][2] for k in range(len(d))]
         zonas = [self.zona_nudo(red, E, d, j) for j in range(red.nudos)]
@@ -356,11 +374,19 @@ class Problema:
                 i = inclinacion(e)
                 if 0.5 < i < self.amin - 0.5:
                     c += causa("ramas que necesitarían soporte", 20)
+            # el nudo se ensancha al fundir sus ramas y, si es grande, lleva un techo cónico (ver Constructor.nudo y nudos.bola)
+            lado = self.alto_nudo(rj)
+            sale(E[red.padres[j]][0][-1], lado, 1.6 * (1.08 * rj + 1.05 * self.pared(2 * rj, 1.5)) if 2.16 * rj > self.p["d_circular_max"] else lado)
         for k, (o, dest) in enumerate(red.tramos):
             pts, R, t = E[k]
             m = len(pts) - 1
             dirs = [_u(b - a) for a, b in zip(pts[:-1], pts[1:])]
             tang = [0.0] + [R * math.tan(math.radians(angulo(a, b)) / 2) for a, b in zip(dirs[:-1], dirs[1:])] + [0.0]
+            # a una boca se llega en su dirección; al revés sería un giro de 180° dentro de la rosca
+            if o is None:
+                c += causa("la entrada queda al revés", 30 * max(0.0, 0.99 + float(dirs[0] @ np.asarray(self.bocas[0]["dir"], float))))
+            if dest[0] == "s":
+                c += causa(f"no hay sitio para llegar a {self.bocas[1 + dest[1]]['nombre']}", 30 * max(0.0, 0.99 - float(dirs[-1] @ np.asarray(self.bocas[1 + dest[1]]["dir"], float))))
             for a, b in zip(dirs[:-1], dirs[1:]):
                 if angulo(a, b) > 95:
                     c += causa("codos de más de 95°", angulo(a, b) - 95)
@@ -370,7 +396,8 @@ class Problema:
                 tang[-1] = zonas[dest[1]][0]
             for i in range(m):
                 L = _norma(pts[i + 1] - pts[i])
-                c += causa("no hay longitud para codos y nudos", max(0.0, tang[i] + tang[i + 1] + 0.5 - L))
+                minimo = self.recto(d[k]) if m > 1 and abs(dirs[i][2]) > 0.999 else 0.5
+                c += causa("no hay longitud para codos y nudos", max(0.0, tang[i] + tang[i + 1] + minimo - L - 1e-6))
                 segs.append((pts[i], pts[i + 1], ro[k], k))
             # codo fuera de plano entre un trozo tumbado y otro inclinado: no se puede apoyar bien
             for a, b in zip(dirs[:-1], dirs[1:]):
@@ -379,10 +406,10 @@ class Problema:
                     x, y = (a, b) if ia > ib else (b, a)
                     g = _u(np.array([x[0], x[1], 0.0])) * (1 if x[:2] @ y[:2] > 0 else -1)
                     c += causa("codos inclinados fuera de plano", 0.3 * max(0.0, angulo(g, y) - 0.5))
-        lo, hi = self.caja
         for a, b, r, k in segs:
+            techo = d[k] > self.p["d_circular_max"] and inclinacion(b - a) < self.amin - 0.5
             for p in (a, b):
-                c += causa("se sale del espacio disponible", float(np.maximum(lo + r - p, 0).sum() + np.maximum(p - hi + r, 0).sum()))
+                sale(p, *self.bulto(d[k] / 2, r - d[k] / 2, techo))
         # las bases de boca quedan dentro por construcción; lo demás se comprueba arriba. Separación entre tramos:
         fin = [(np.asarray(b["pos"], float), np.asarray(b["pos"], float) - np.asarray(b["dir"], float) * b["prof"], b["d_boca"] / 2) for b in self.bocas]
         vec = {}
@@ -640,6 +667,18 @@ def equilibrar(pr, red, N, d0, zcal=None, cerca=0.0):
             mejor = (r.fun, r.x)
     d = np.clip(np.round(mejor[1] / 0.05) * 0.05, [a for a, _ in lim], [b for _, b in lim])
     return d
+
+
+def limitados(pr, red, d):
+    """Tramos cuyo diámetro ya no puede crecer o menguar, con la causa. Para explicar un reparto que no se alcanza."""
+    out = []
+    for k in range(len(d)):
+        a, b = pr.limites_d(red, k)
+        if d[k] <= a + 0.051:
+            out.append(f"tramo {k} no puede ser más fino ({d[k]:.1f} mm: velocidad máxima o canal mínimo)")
+        elif d[k] >= b - 0.051:
+            out.append(f"tramo {k} no puede ser más ancho ({d[k]:.1f} mm: lo limita su boca)")
+    return out
 
 
 def _candidato(a):

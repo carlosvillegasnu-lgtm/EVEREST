@@ -135,6 +135,20 @@ def unificar(p):
     return r if valida(r.forma) and abs(volumen(r.forma) / volumen(original.forma) - 1) < 1e-6 else original
 
 
+def caja(forma, tol=0.05):
+    """Caja de la superficie de verdad: la rápida de OpenCascade rodea los polos de las NURBS y se pasa milímetros."""
+    BRepMesh_IncrementalMesh(forma, tol, False, 0.3, True)
+    x = []
+    for f in brep.faces(forma):
+        loc = TopLoc_Location()
+        t = BRep_Tool.Triangulation_s(f, loc)
+        if t is not None:
+            m = loc.Transformation()
+            x += [(q.X(), q.Y(), q.Z()) for q in (t.Node(k).Transformed(m) for k in range(1, t.NbNodes() + 1))]
+    x = np.array(x)
+    return x.min(0), x.max(0)
+
+
 def ficha(p):
     """Qué hay en el sólido: caras exactas y orgánicas, volumen y validez."""
     ex = org = 0

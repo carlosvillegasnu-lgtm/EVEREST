@@ -1,0 +1,227 @@
+"""Pruebas de la capa de ingeniería: del texto o los datos de un croquis a la pieza. Sin dependencias nuevas:
+
+    cd motor && python -m unittest discover -s pruebas -v
+"""
+import json
+import math
+import os
+import shutil
+import stat
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from everest_engine import brep  # noqa: E402
+from everest_engine.ingenieria import encargo, fabricacion, fisica, reglas, rhino, servicio  # noqa: E402
+
+AGUA = "Manifold impreso en aluminio para agua, 25 L/min a 12 bar. Espacio 200 x 90 x 80 mm. Entrada G1/2 por la izquierda. 4 salidas G1/4 arriba cada 45 mm. 4 tornillos M5."
+CNC = {"proceso": "cnc", "material": "al6082", "fluido": "aceite", "caudal_l_min": 30, "presion_bar": 160, "espacio": [160, 60, 60],
+       "entrada": {"cara": "izquierda", "rosca": "G1/2"}, "salidas": {"cara": "arriba", "n": 3, "rosca": "G1/4", "paso": 40}, "anclajes": {"n": 4, "tornillo": "M6"}}
+
+
+class Reglas(unittest.TestCase):
+    def test_toda_regla_dice_de_donde_sale(self):
+        fichas = reglas.catalogo()
+        self.assertGreaterEqual(len(fichas), 15)
+        for r in fichas:
+            self.assertIn(r["tipo"], ("dimensiona", "forma", "limita", "comprueba"), r["id"])
+            self.assertTrue(r["fuente"] and r["formula"] and r["titulo"], r["id"])
+
+    def test_espesor_por_presion_es_lame(self):
+        # con t = regla, la tensión de von Mises de Lamé en la cara interior es la admisible
+        p, r, adm = 21.0, 6.0, 145.0
+        t = fisica.espesor_por_presion(p, r, adm, 1.0)
+        self.assertAlmostEqual(math.sqrt(3) * p * (r + t) ** 2 / ((r + t) ** 2 - r * r), adm, places=6)
+
+    def test_diametro_por_velocidad_y_vuelta(self):
+        d = fisica.diametro_por_velocidad(25 / 60000, 5.0)
+        self.assertAlmostEqual(fisica.velocidad(25 / 60000, d, 5.0), 5.0, places=9)
+
+    def test_rozamiento_laminar_es_poiseuille(self):
+        q, d, L, mu = 1e-6, 5.0, 1000.0, 1e-3
+        self.assertAlmostEqual(fisica.perdida_rozamiento(q, d, L, 1000.0, mu, 0.0) / (128 * mu * q * (L / 1000) / (math.pi * (d / 1000) ** 4)), 1.0, delta=0.002)
+
+    def test_fuera_de_rango_avisa(self):
+        with reglas.Cuaderno() as c:
+            fisica.relacion_areas(10.0, [9.0, 9.0], 1.0, donde="nudo de prueba")
+            fisica.relacion_areas(10.0, [6.0, 6.0], 1.0)
+        self.assertEqual(len(c.avisos), 1)
+        self.assertIn("nudo de prueba", c.avisos[0])
+        self.assertEqual([u["valida"] for u in c.usos], [False, True])
+
+    def test_la_seccion_depende_de_la_inclinacion(self):
+        self.assertEqual(fabricacion.seccion_canal(90, 12, 45, 8), "circulo")
+        self.assertEqual(fabricacion.seccion_canal(0, 12, 45, 8), "gota")
+        self.assertEqual(fabricacion.seccion_canal(0, 6, 45, 8), "circulo")
+
+    def test_el_perfil_rechaza_lo_que_no_conoce(self):
+        with self.assertRaises(ValueError):
+            fabricacion.perfil("lpbf", "alsi10mg", {"potencia_laser": 300})
+        self.assertEqual(fabricacion.perfil("lpbf", "alsi10mg", {"pared_min": 1.4})["fuentes"]["pared_min"], "Dado en el encargo")
+
+
+class Encargo(unittest.TestCase):
+    def lee(self, texto=None, datos=None):
+        return servicio.leer({"texto": texto, "datos": datos})["encargo"]
+
+    def test_texto_completo(self):
+        e = self.lee(AGUA)
+        self.assertEqual((e["proceso"], e["material"], e["caudal_l_min"], e["presion_bar"]), ("lpbf", "alsi10mg", 25.0, 12.0))
+        self.assertEqual(e["espacio"]["max"], [200, 90, 80])
+        self.assertEqual(len(e["salidas"]), 4)
+        x = sorted(s["pos"][0] for s in e["salidas"])
+        self.assertEqual([round(b - a, 6) for a, b in zip(x, x[1:])], [45.0] * 3)
+        self.assertTrue(all(s["dir"] == [0, 0, 1] and s["rosca"] == "G1/4" for s in e["salidas"]))
+        self.assertEqual((e["entrada"]["dir"], e["entrada"]["rosca"]), ([-1, 0, 0], "G1/2"))
+        self.assertEqual({a["tornillo"] for a in e["anclajes"]}, {"M5"})
+
+    def test_lo_que_falta_se_supone_a_la_vista(self):
+        e = self.lee("Manifold impreso para agua con 3 salidas")
+        self.assertTrue(any("Presión" in s or "presión" in s for s in e["supuestos"]))
+        self.assertTrue(any("Espacio" in s for s in e["supuestos"]))
+
+    def test_texto_y_croquis_dicen_lo_mismo(self):
+        a = self.lee(AGUA)
+        b = self.lee(datos={"proceso": "lpbf", "material": "alsi10mg", "fluido": "agua", "caudal_l_min": 25, "presion_bar": 12, "espacio": [200, 90, 80],
+                            "entrada": {"cara": "izquierda", "rosca": "G1/2"}, "salidas": {"cara": "arriba", "n": 4, "rosca": "G1/4", "paso": 45}, "anclajes": {"n": 4, "tornillo": "M5"}})
+        self.assertEqual({**a, "supuestos": 0}, {**b, "supuestos": 0})
+
+    def test_completar_dos_veces_no_cambia_nada(self):
+        e = self.lee(AGUA)
+        self.assertEqual(encargo.completar(json.loads(json.dumps(e))), e)
+
+    def test_el_croquis_manda_sobre_el_texto(self):
+        self.assertEqual(self.lee(AGUA, {"caudal_l_min": 40})["caudal_l_min"], 40)
+
+    def test_zona_prohibida(self):
+        e = self.lee(AGUA, {"obstaculos": [{"x": 60, "y": 20, "d": 12}, {"min": [0, 0, 0], "max": [20, 20, 20]}]})
+        self.assertEqual([o["tipo"] for o in e["obstaculos"]], ["cilindro", "caja"])
+        for malo in ({"x": 60, "d": 12}, {"tipo": "esfera", "x": 1, "y": 1, "d": 3}, {"min": [0, 0, 0], "max": [0, 5, 5]}, {"x": 1, "y": 1, "d": 0}):
+            with self.assertRaises(ValueError, msg=str(malo)):
+                self.lee(AGUA, {"obstaculos": [malo]})
+
+    def test_errores_que_entiende_una_persona(self):
+        for datos, dice in (({"entrada": {"cara": "norte"}}, "Cara desconocida"), ({"espacio": [200, 90, 5]}, "demasiado pequeño"), ({"caudal_l_min": -3}, "positivo"),
+                            ({"salidas": {"cara": "arriba", "n": 4, "rosca": "G1/4", "paso": 5}}, "")):
+            with self.assertRaises(ValueError) as x:
+                self.lee(AGUA, datos)
+            self.assertIn(dice, str(x.exception))
+
+    def test_fluidos_a_su_temperatura(self):
+        p = encargo.propiedades("agua", 20.0, 1.0)[0]
+        rho, mu = p["rho"], p["mu"]
+        self.assertAlmostEqual(rho, 998.2, delta=1.0)
+        self.assertAlmostEqual(mu, 1.002e-3, delta=2e-5)
+        p = encargo.propiedades("aceite", 40.0, 1.0)[0]
+        rho, mu = p["rho"], p["mu"]
+        self.assertAlmostEqual(mu / rho * 1e6, 46.0, delta=0.5)          # ISO VG 46
+
+
+class Pieza(unittest.TestCase):
+    """Genera de verdad, sin simular (unos segundos la mecanizada; medio minuto la impresa)."""
+    def setUp(self):
+        self.c = tempfile.mkdtemp(prefix="everest-prueba-")
+
+    def tearDown(self):
+        shutil.rmtree(self.c, ignore_errors=True)
+
+    def genera(self, datos=None, texto=None):
+        e = servicio.leer({"texto": texto, "datos": datos})["encargo"]
+        return e, servicio.generar({"encargo": e, "carpeta": self.c, "simular": False})
+
+    def revisa(self, e, r):
+        f = r["ficha"]
+        self.assertTrue(f["valido"])
+        self.assertEqual(f["solidos"], 1)
+        s = brep.import_step(os.path.join(self.c, r["ficheros"]["step"])) if hasattr(brep, "import_step") else brep.load(os.path.join(self.c, r["ficheros"]["step"]))
+        self.assertEqual(r["step"]["solidos"], 1)
+        self.assertLess(abs(r["step"]["error_volumen_pct"]), 0.05)
+        self.assertGreater(len(brep.faces(s)), 0)
+        for i in range(3):                                               # dentro del espacio pedido
+            self.assertGreaterEqual(f["min"][i], e["espacio"]["min"][i] - 0.01)
+            self.assertLessEqual(f["max"][i], e["espacio"]["max"][i] + 0.01)
+
+    def test_mecanizada_es_toda_exacta(self):
+        e, r = self.genera(CNC)
+        self.revisa(e, r)
+        self.assertEqual(r["ficha"]["caras_nurbs"], 0)
+        self.assertEqual(self.genera(CNC)[1]["ficha"]["volumen_mm3"], r["ficha"]["volumen_mm3"])
+
+    def test_impresa_une_exacto_y_organico(self):
+        e, r = self.genera(texto=AGUA)
+        self.revisa(e, r)
+        self.assertGreater(r["ficha"]["caras_exactas"], 20)
+        self.assertGreater(r["ficha"]["caras_nurbs"], 20)
+        self.assertGreater(r["ficha"]["area_exacta_pct"], 80)
+        self.assertLess(max(n["desviacion_max_mm"] for n in r["nudos"]), 0.3)
+        self.assertGreaterEqual(r["impresion"]["pared_min_real_mm"], 0.85 * r["impresion"]["pared_min_pedida_mm"])
+
+
+FALSO = '''#!%s
+# Un Rhino de mentira: habla el mismo idioma que puente_rhino.py.
+import json, os, re, socket, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+carpeta, testigo = re.search(r'CARPETA = r"(.*)"', s)[1], re.search(r'TESTIGO = "(.*)"', s)[1]
+srv = socket.create_server(("127.0.0.1", 0))
+open(os.path.join(carpeta, "t"), "w").write(json.dumps({"puerto": srv.getsockname()[1], "proceso": os.getpid()}))
+os.rename(os.path.join(carpeta, "t"), os.path.join(carpeta, "listo.json"))
+c = srv.accept()[0]; f = c.makefile("rw", encoding="utf-8", newline="\\n")
+for l in f:
+    q = json.loads(l)
+    if q["testigo"] != testigo: r = {"ok": False, "error": "Testigo incorrecto"}
+    elif q["orden"] == "ping": r = {"ok": True, "resultado": {"version": "8", "pid": os.getpid()}}
+    elif q["orden"] == "gh": r = {"ok": True, "resultado": {"salidas": {"Tensión": {"numero": 3.5}}, "errores": q["datos"]["entradas"].get("mal", []), "avisos": []}}
+    elif q["orden"] == "muere": os._exit(1)
+    else: r = {"ok": False, "error": "No existe «%%s»" %% q["orden"]}
+    f.write(json.dumps(r) + "\\n"); f.flush()
+    if q["orden"] == "fin": break
+'''
+
+
+@unittest.skipIf(os.name == "nt", "usa un ejecutable de mentira")
+class Puente(unittest.TestCase):
+    def setUp(self):
+        self.c = tempfile.mkdtemp(prefix="everest-prueba-")
+        self.exe = os.path.join(self.c, "rhino")
+        with open(self.exe, "w", encoding="utf-8") as f:
+            f.write(FALSO % sys.executable)
+        os.chmod(self.exe, os.stat(self.exe).st_mode | stat.S_IXUSR)
+        self.m = mock.patch.dict(os.environ, {"EVEREST_RHINO": self.exe})
+        self.m.start()
+        rhino._puente = None
+
+    def tearDown(self):
+        if rhino._puente is not None:
+            rhino._puente.cierra()
+            rhino._puente = None
+        self.m.stop()
+        shutil.rmtree(self.c, ignore_errors=True)
+
+    def test_va_y_vuelve_con_acentos(self):
+        r = servicio.grasshopper({"archivo": "x.gh", "entradas": {"Potencia": 5}, "salidas": ["Tensión"], "carpeta": self.c})
+        self.assertEqual(r["salidas"]["Tensión"]["numero"], 3.5)
+
+    def test_los_errores_de_grasshopper_llegan(self):
+        with self.assertRaisesRegex(ValueError, "Grasshopper: Loft: sin curvas"):
+            servicio.grasshopper({"archivo": "x.gh", "entradas": {"mal": ["Loft: sin curvas"]}, "salidas": [], "carpeta": self.c})
+        with self.assertRaisesRegex(ValueError, "No existe"):
+            rhino.pide("inventada")
+
+    def test_si_se_cierra_se_repone(self):
+        pid = rhino.pide("ping")["pid"]
+        with self.assertRaises(ConnectionError):
+            rhino.pide("muere")
+        self.assertNotEqual(rhino.pide("ping")["pid"], pid)
+
+    def test_sin_rhino_lo_dice(self):
+        with mock.patch.dict(os.environ, {"EVEREST_RHINO": "no"}):
+            self.assertIsNone(rhino.ejecutable())
+            with self.assertRaisesRegex(ValueError, "no está instalado"):
+                rhino.pide("ping")
+
+
+if __name__ == "__main__":
+    unittest.main()
