@@ -88,9 +88,11 @@ def _reequilibra(dis, z, previo):
 def _corrige_espesores(f, g, K, pmin, antes):
     """Factor sobre la regla de espesor de cada zona: sube donde la tensión pasa de la admisible y baja, hasta el mínimo del
     proceso, donde sobra. «antes» guarda espesor y tensión de la vuelta anterior: con dos medidas se sabe cuánto responde cada
-    zona (junto a un nudo la tensión baja mucho menos que 1/t) y la corrección no se queda corta."""
+    zona (junto a un nudo la tensión baja mucho menos que 1/t) y la corrección no se queda corta. Mientras una zona no cumpla no se
+    adelgaza ninguna: las vecinas se sujetan entre sí, y quitarle a un nudo sube la tensión en los tramos que salen de él."""
     K, cambia = dict(K), False
     adm = f["sigma_adm_mpa"]
+    falla = any(v["p999"] > adm for z, v in f["zonas"].items() if z.startswith(("tramo", "nudo", "base")))
     for z, v in f["zonas"].items():
         if not z.startswith(("tramo", "nudo")):
             continue
@@ -102,7 +104,7 @@ def _corrige_espesores(f, g, K, pmin, antes):
         antes[z] = (t, v["p999"])
         if s > 1.0:
             n = t * min(s ** (1 / m), 1.7)
-        elif s < 0.8 and t > pmin * 1.02:
+        elif s < 0.8 and t > pmin * 1.02 and not falla:
             n = max(t * max(s ** 0.6, 0.8), pmin)
         else:
             continue

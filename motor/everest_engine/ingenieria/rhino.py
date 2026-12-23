@@ -198,22 +198,30 @@ def ficha(forma, f, tramos, suelo):
 
 
 def nudos_con(lista, lado=0.63):
-    """Constructor de nudos para manifold.disenar. Misma forma (el mismo campo); solo cambia quién la convierte en NURBS."""
+    """Constructor de nudos para manifold.disenar. Misma forma (el mismo campo); solo cambia quién la convierte en NURBS. El nudo que
+    no salga bastante fiel se repite con el parche más pequeño y se queda el mejor."""
     from .. import brep
     with tempfile.TemporaryDirectory(prefix="everest-nudos-", ignore_cleanup_errors=True) as carpeta:
-        ordenes, campos, out = [], [], []
+        campos, mallas = [], []
         for i, t in enumerate(lista):
-            f, lo, hi, corta = prepara_nudo(t)
+            campos.append(prepara_nudo(t))
+            f, lo, hi, _ = campos[-1]
             with span("EVEREST", "malla fina del campo"):
                 V, T = malla_del_campo(f, lo, hi, t[2] / 5)
-            ordenes.append({"malla": escribe_malla(os.path.join(carpeta, f"{i}.evm"), V, T), "lado": lado * t[2], "salida": os.path.join(carpeta, f"{i}.stp"), "nombre": t[5]})
-            campos.append((f, lo, hi, corta))
-        r = pide("nudos", {"nudos": ordenes})
-        for t, o, (f, lo, hi, corta), x in zip(lista, ordenes, campos, r["nudos"]):
-            s = brep.import_step(o["salida"])
-            fi = {**ficha(s, f, t[0], t[4]), "con": "Rhino", "rhino": x}
-            out.append((corta_placa(s, lo, hi, t[4]) if corta else s, fi))
-    return out
+            mallas.append(escribe_malla(os.path.join(carpeta, f"{i}.evm"), V, T))
+        out, faltan = {}, list(range(len(lista)))
+        for q in (1.0, 0.85, 0.72):
+            r = pide("nudos", {"nudos": [{"malla": mallas[i], "lado": q * lado * lista[i][2], "salida": os.path.join(carpeta, f"{i}.stp"), "nombre": lista[i][5]} for i in faltan]})
+            for i, x in zip(faltan, r["nudos"]):
+                f, _, _, _ = campos[i]
+                s = brep.import_step(os.path.join(carpeta, f"{i}.stp"))
+                fi = {**ficha(s, f, lista[i][0], lista[i][4]), "con": "Rhino", "rhino": x}
+                if i not in out or fi["desviacion_max_mm"] < out[i][1]["desviacion_max_mm"]:
+                    out[i] = (s, fi)
+            faltan = [i for i in faltan if out[i][1]["aviso"]]
+            if not faltan:
+                break
+    return [(corta_placa(out[i][0], lo, hi, lista[i][4]) if corta else out[i][0], out[i][1]) for i, (_, lo, hi, corta) in enumerate(campos)]
 
 
 def corta_placa(s, lo, hi, suelo):
