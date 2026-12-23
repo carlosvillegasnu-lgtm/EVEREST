@@ -208,14 +208,15 @@ def disenar(enc, cal=None, K=None, sol=None, cuaderno=None, **_):
         cam = [red.camino(i) for i in range(n)]
         dg = float(d_[gal[0]]) if gal else dg_min
         dh = [float(d_[hojas[i]]) for i in range(n)]
-        p0 = None
+        p0, cerca = None, 0.0 if zcal is None else 3.0       # los coeficientes medidos solo valen cerca de las brocas con que se midieron
 
         def nota(dg, dh):
             nonlocal p0
             d = monta(dg, dh)
             p = np.array([pr.perdidas(red, ejes(d), d, None, zcal)[c].sum() for c in cam])
             p0 = p0 or p.max()
-            return enc["pesos"]["perdida"] * p.mean() / p0 + 0.02 * enc["pesos"]["masa"] * dg + 60 * float(np.var(p)) / p.mean() ** 2 + 4 * pr.exceso_areas(red, d)
+            return (enc["pesos"]["perdida"] * p.mean() / p0 + 0.02 * enc["pesos"]["masa"] * dg + 60 * float(np.var(p)) / p.mean() ** 2 + 4 * pr.exceso_areas(red, d)
+                    + cerca * float((np.log(d / d_) ** 2).sum()))
         ops = []
         for g in brocas[(brocas >= dg_min - 1e-6) & (brocas <= dg_max + 1e-6)]:      # una galería cada vez y, con ella, las salidas
             h, m = list(dh), nota(float(g), dh)

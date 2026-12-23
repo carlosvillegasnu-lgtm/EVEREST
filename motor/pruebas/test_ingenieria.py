@@ -169,6 +169,18 @@ class Bucle(unittest.TestCase):
         self.assertLess(con[2], 0.03, con)
         self.assertLess(con[2], sin[2])
 
+    def test_las_brocas_no_se_alejan_de_lo_medido(self):
+        """Medida real del CFD con brocas de 15, 6, 6 y 6,8 mm: sin freno se iba a una de 11 mm, donde esa medida ya no dice nada."""
+        enc = servicio.leer({"datos": CNC})["encargo"]
+        dis = bucle.disenar(enc)
+        d = np.asarray(dis["sol"]["d"], float)
+        self.assertEqual(d.tolist(), [15.0, 6.0, 15.0, 6.0, 6.8])
+        c = {"regimen": "turbulento", "salidas_l_min": np.array([0.902, 0.919, 1.179]) * 10, "perdida_pa": 33844.0, "sesgo_rozamiento": -0.02}
+        nuevo, z = bucle._reequilibra(dis, bucle._calibra(dis, c, np.zeros(len(d))), None)
+        self.assertLess(np.abs(np.log(nuevo / d)).max(), 0.25, nuevo)
+        x, _ = trazado.reparto(dis["pr"], dis["sol"]["red"], dis["pieza"]["E"], nuevo, z)
+        self.assertLess(np.abs(x * 3 - 1).max(), 0.05)
+
 
 class Respaldo(unittest.TestCase):
     """Si un nudo no se deja unir, se repite con otro parche y, si era de Rhino, lo acaba haciendo EVEREST."""
