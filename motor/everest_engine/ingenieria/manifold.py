@@ -162,14 +162,14 @@ def situar_anclajes(pr, red, E, d, ancl, aps, tam):
 
 # ---------------------------------------------------------------- pieza
 
-def construir(enc, perfil, sis, pr, bocas, ancl, sol, K=None, nudos_con=None, calidad="normal"):
+def construir(enc, perfil, sis, pr, bocas, ancl, sol, K=None, nudos_con=None, calidad="normal", finura=1.0):
     """Sólidos de un trazado resuelto. K: factor de espesor de cada zona (lo corrige la simulación)."""
     t0 = time.time()
     red, N, d = sol["red"], sol["N"], sol["d"]
     K = K or {}
     E = pr.ejes(red, N, d)
     amin = perfil["angulo_min"]
-    c = geo.Constructor(perfil, {"rapida": 1.0, "normal": 0.8, "fina": 0.6}[calidad], nudos_con=nudos_con)
+    c = geo.Constructor(perfil, finura * {"rapida": 1.0, "normal": 0.8, "fina": 0.6}[calidad], nudos_con=nudos_con and (lambda nudos: nudos_con(nudos, finura)))
     alto_pletina = [fab.pletina(float(a["tornillo"][1:]), perfil["pared_min"], donde=a["nombre"]) * K.get("base", 1.0) for a in ancl]
     c.zocalo = max([c.zocalo] + [h + 1.0 for h in alto_pletina])     # las ventanas empiezan por encima de las pletinas
     from .fisica import espesor_por_presion
@@ -266,14 +266,30 @@ def construir(enc, perfil, sis, pr, bocas, ancl, sol, K=None, nudos_con=None, ca
     impreso = union.unificar(union.restar(impreso, [h["piloto"] for h in herr] + taladros, "abrir los pilotos"))
     f = union.ficha(final)
     if f["solidos"] != 1:
-        raise ValueError(f"La pieza ha salido en {f['solidos']} trozos en lugar de uno")
+        raise union.SinSolido(f"La pieza ha salido en {f['solidos']} trozos en lugar de uno")
     if not f["valido"]:
-        raise ValueError("El sólido final no es válido")
+        raise union.SinSolido("El sólido final no es válido")
     a, b = union.caja(final.forma)
     f["min"], f["max"] = a.tolist(), b.tolist()
     f["se_sale_mm"] = float(max((-a).max(), (b - sis.tam).max(), 0.0))
     return dict(final=final, impreso=impreso, dentro=dentro, ficha=f, ficha_impreso=union.ficha(impreso), nudos=c.fichas, espesores=esp, espesor_nudos=tn, espesor_regla=regla,
                 gota=gota, zonas=zonas, pilotos={h["nombre"]: h["d_piloto"] for h in herr}, E=E, tiempos={"nudos_s": round(t1 - t0, 1), "union_s": round(t2 - t1, 1), "acabado_s": round(time.time() - t2, 1)})
+
+
+def _construir_seguro(cu, nudos_con, hacer):
+    """Una superficie de nudo puede caer justo donde la unión con los tramos no da un sólido válido. Se repite con otro tamaño de
+    parche y, si los nudos eran de Rhino, al final los hace EVEREST. La forma pedida es siempre la misma."""
+    fallo = None
+    for con, finura in [(nudos_con, 1.0), (nudos_con, 0.87), (None, 1.0 if nudos_con else 1.15)]:
+        try:
+            g = hacer(con, finura)
+        except union.SinSolido as e:
+            fallo = fallo or e
+            continue
+        if nudos_con and con is None:
+            cu.avisa("Los nudos de Rhino no se dejaron unir a los tramos: los ha hecho EVEREST")
+        return g
+    raise fallo
 
 
 def disenar(enc, cal=None, K=None, semilla=1, rapido=False, solo=None, sol=None, nudos_con=None, calidad="normal", cuaderno=None):
@@ -301,7 +317,7 @@ def disenar(enc, cal=None, K=None, semilla=1, rapido=False, solo=None, sol=None,
     pr.compacto = sol.get("compacto", False)
     pr.fijar_alturas(sol["alturas"])
     with cu:
-        g = construir(enc, perfil, sis, pr, bocas, ancl, sol, K, nudos_con, calidad)
+        g = _construir_seguro(cu, nudos_con, lambda con, finura: construir(enc, perfil, sis, pr, bocas, ancl, sol, K, con, calidad, finura))
         # registro de los números definitivos
         from . import fisica as fis
         fab.rugosidad_equivalente(perfil["rugosidad_um"], perfil["ks_por_ra"])

@@ -9,6 +9,7 @@ import numpy as np
 
 from .. import rebuild, subd
 from ..trace import span
+from .union import SinSolido
 
 LIB = "EVEREST nudos implícitos (NumPy/SciPy + OpenCascade)"
 
@@ -180,7 +181,7 @@ def nudo(tramos, k, parche, tolerancia=0.03, suelo=None):
         if nota <= 1:
             break
     if mejor is None:
-        raise ValueError(f"No se pudo ajustar la superficie del nudo: {fallo}")
+        raise SinSolido(f"No se pudo ajustar la superficie del nudo: {fallo}")
     nota, s, ficha = mejor
     ficha["aviso"] = "" if nota <= 1 else f"superficie mejorable: desviación {ficha['desviacion_max_mm']:.2f} mm, arista de {ficha['angulo_max_grados']:.0f}°"
     if corta:

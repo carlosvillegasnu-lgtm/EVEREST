@@ -197,7 +197,17 @@ def ficha(forma, f, tramos, suelo):
             "desviacion_max_oculta_mm": float(d[~v].max()) if (~v).any() else 0.0, "angulo_max_grados": float(ang.max()), "angulo_p95_grados": float(np.percentile(ang, 95)), "aviso": aviso}
 
 
-def nudos_con(lista, lado=0.63):
+def _pide_nudos(ordenes):
+    from .union import SinSolido
+    try:
+        return pide("nudos", {"nudos": ordenes})
+    except ValueError as e:
+        if str(e).startswith("Rhino: "):                     # la remalla ha fallado con esta forma; que no arranque es otra cosa
+            raise SinSolido(str(e)) from e
+        raise
+
+
+def nudos_con(lista, finura=1.0, lado=0.63):
     """Constructor de nudos para manifold.disenar. Misma forma (el mismo campo); solo cambia quién la convierte en NURBS. El nudo que
     no salga bastante fiel se repite con el parche más pequeño y se queda el mejor."""
     from .. import brep
@@ -211,7 +221,7 @@ def nudos_con(lista, lado=0.63):
             mallas.append(escribe_malla(os.path.join(carpeta, f"{i}.evm"), V, T))
         out, faltan = {}, list(range(len(lista)))
         for q in (1.0, 0.85, 0.72):
-            r = pide("nudos", {"nudos": [{"malla": mallas[i], "lado": q * lado * lista[i][2], "salida": os.path.join(carpeta, f"{i}.stp"), "nombre": lista[i][5]} for i in faltan]})
+            r = _pide_nudos([{"malla": mallas[i], "lado": q * finura * lado * lista[i][2], "salida": os.path.join(carpeta, f"{i}.stp"), "nombre": lista[i][5]} for i in faltan])
             for i, x in zip(faltan, r["nudos"]):
                 f, _, _, _ = campos[i]
                 s = brep.import_step(os.path.join(carpeta, f"{i}.stp"))

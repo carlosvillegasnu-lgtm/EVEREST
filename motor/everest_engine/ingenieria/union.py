@@ -30,6 +30,10 @@ def _calla():
 _calla()
 
 
+class SinSolido(ValueError):
+    """La geometría no ha dado un sólido válido. No es culpa del encargo: con otra malla en los nudos suele salir."""
+
+
 class Pieza:
     """Forma B-rep cuyas caras saben de dónde vienen: {huella de la cara: nombre}."""
     def __init__(self, forma, nombres):
@@ -96,7 +100,7 @@ def _prueba(cls, a, b, que):
             fallo = "el resultado no es válido"
             continue
         return r
-    raise ValueError(f"No se pudo {que}: {fallo}")
+    raise SinSolido(f"No se pudo {que}: {fallo}")
 
 
 def fundir(piezas, que="unir las piezas"):

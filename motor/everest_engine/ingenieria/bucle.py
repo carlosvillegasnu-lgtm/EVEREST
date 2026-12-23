@@ -147,7 +147,13 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
     for v in range(1, vueltas + 1):
         paso = (v - 1) / vueltas
         aviso(f"Vuelta {v}: generar la pieza", paso + 0.02)
-        dis = disenar(enc, K=K, sol=sol, nudos_con=nudos_con, calidad=calidad)
+        try:
+            dis = disenar(enc, K=K, sol=sol, nudos_con=nudos_con, calidad=calidad)
+        except union.SinSolido as x:
+            if mejor is None:
+                raise
+            avisos = avisos + [f"La vuelta {v} no dio un sólido válido ({x}): se entrega la mejor de las anteriores"]
+            break
         sol, pr = dis["sol"], dis["pr"]
         cands = cands or dis["candidatos"]
         if zcal is None:

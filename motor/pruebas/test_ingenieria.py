@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from everest_engine import brep  # noqa: E402
-from everest_engine.ingenieria import bucle, comprobar, encargo, fabricacion, fisica, reglas, rhino, servicio, trazado  # noqa: E402
+from everest_engine.ingenieria import bucle, comprobar, encargo, fabricacion, fisica, reglas, rhino, servicio, trazado, union  # noqa: E402
 from everest_engine.ingenieria import manifold as mf  # noqa: E402
 
 AGUA = "Manifold impreso en aluminio para agua, 25 L/min a 12 bar. Espacio 200 x 90 x 80 mm. Entrada G1/2 por la izquierda. 4 salidas G1/4 arriba cada 45 mm. 4 tornillos M5."
@@ -168,6 +168,31 @@ class Bucle(unittest.TestCase):
         self.assertGreater(con[0], 0.15)
         self.assertLess(con[2], 0.03, con)
         self.assertLess(con[2], sin[2])
+
+
+class Respaldo(unittest.TestCase):
+    """Si un nudo no se deja unir, se repite con otro parche y, si era de Rhino, lo acaba haciendo EVEREST."""
+    def prueba(self, nudos, *malos):
+        cu, pedidos = reglas.Cuaderno(), []
+
+        def hacer(con, finura):
+            pedidos.append((con, finura))
+            if len(pedidos) in malos:
+                raise union.SinSolido(f"fallo {len(pedidos)}")
+            return "pieza"
+        return mf._construir_seguro(cu, nudos, hacer), pedidos, cu.avisos
+
+    def test_otro_parche(self):
+        self.assertEqual(self.prueba("rhino", 1), ("pieza", [("rhino", 1.0), ("rhino", 0.87)], []))
+
+    def test_acaba_everest_y_lo_dice(self):
+        _, pedidos, avisos = self.prueba("rhino", 1, 2)
+        self.assertEqual(pedidos[-1], (None, 1.0))
+        self.assertIn("los ha hecho EVEREST", avisos[0])
+
+    def test_si_nada_vale_se_cuenta_el_primer_fallo(self):
+        with self.assertRaisesRegex(ValueError, "fallo 1"):
+            self.prueba(None, 1, 2, 3)
 
 
 class Pieza(unittest.TestCase):
