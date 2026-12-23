@@ -1,6 +1,4 @@
 """Unión de lo exacto y lo orgánico en un solo sólido B-rep, sin perder qué es cada cara, y salida a STEP con nombres."""
-import math
-
 import numpy as np
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy

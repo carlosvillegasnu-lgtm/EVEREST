@@ -5,12 +5,11 @@ import struct
 
 import numpy as np
 
-from .. import brep, progress, study
-from ..io import read_tris
+from .. import brep, study
 from . import fabricacion as fab
 from . import geometria as geo
 from . import union
-from .trazado import _norma, _u
+from .trazado import _u
 
 
 def _evs1(ruta, T):
@@ -92,7 +91,7 @@ def zonas(P, dis):
 def fea(dis, enc, carpeta, h=None, nombre="fea"):
     """Presión de diseño en todas las caras mojadas, empuje de los racores en las roscas y anclajes fijos."""
     os.makedirs(carpeta, exist_ok=True)
-    g, sis, perfil, bocas = dis["pieza"], dis["sis"], dis["perfil"], dis["bocas"]
+    g, perfil, bocas = dis["pieza"], dis["perfil"], dis["bocas"]
     T, _, I, nom = union.teselar(g["final"], 0.03, 0.2)
     nom = np.array(nom, dtype=object)
     p = enc["presion_bar"] / 10
@@ -240,7 +239,6 @@ def impresion(dis, enc):
     A = np.linalg.norm(n, axis=1) / 2
     n /= np.maximum(2 * A, 1e-30)[:, None]
     z = T[:, :, 2].mean(1)
-    s = perfil["sobrematerial"]
     cuelga = (n[:, 2] < -math.cos(math.radians(perfil["angulo_min"] - TOLERANCIA_ANGULO))) & (z > 0.05)
     etiqueta = np.array([str(x) for x in nom], dtype=object)[I]
     canal = np.array([e.startswith("Canal") for e in etiqueta], bool)

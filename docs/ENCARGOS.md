@@ -32,7 +32,7 @@ nodo que sigue siendo paramétrico: cambias el caudal y la pieza se rehace, sin 
 | Geometría | `geometria.py`, `nudos.py`, `union.py` | Tubos, codos, bocas y base en B-rep exacto; solo los nudos, en implícito → NURBS. Todo unido en un sólido |
 | Mecanizado | `cnc.py` | La otra familia: bloque con taladros de broca estándar. Todo exacto |
 | Comprobar | `comprobar.py` | FEA, CFD, voladizos, paredes, espacio y máquina, sobre la geometría final |
-| Corregir | `bucle.py` | Lo medido corrige los números de las reglas, no la forma, y se repite |
+| Corregir | `bucle.py` | Lo medido corrige los números de las reglas, no la forma, y se repite. Cada vuelta aprende de la anterior cuánto responde la pieza |
 
 ## Rhino y Grasshopper (opcional)
 

@@ -15,15 +15,13 @@ import numpy as np
 from .. import progress
 from . import cnc
 from . import comprobar as co
-from . import fisica as fis
 from . import manifold as mf
 from . import trazado as tr
 from . import union
-from .trazado import _u, angulo
 
 
 # Con esta malla (9-10 celdas por diámetro) y ley de pared, el CFD da en un tubo recto un 16 % menos de rozamiento que la
-# correlación de Churchill, igual con pared lisa (−17,5 %) que rugosa (−15,7 %). Medido en pruebas/tubo recto, Re 16.000.
+# correlación de Churchill, igual con pared lisa (−17,5 %) que rugosa (−15,7 %). Medido en un tubo recto, Re 16.000.
 # Al calibrar, al modelo 1D se le aplica ese mismo sesgo: así z recoge solo lo que pasa en los nudos y codos.
 SESGO_CFD = -0.16
 
@@ -64,6 +62,32 @@ def _ajusta_z(dis, c, zcal):
         v1 = qk[j] / (math.pi * (d[j] / 1000) ** 2 / 4)
         z[k] += (total - S[cam].sum()) / (pr.rho * v1 * v1 / 2)
     return z
+
+
+def _reequilibra(dis, z, previo):
+    """Diámetros nuevos para el z que acaba de medirse. El z de una rama cambia con su diámetro; con la medida anterior («previo»:
+    diámetros y z) se sabe cuánto, y el modelo lo anticipa en vez de pasarse de largo y volver en la vuelta siguiente."""
+    pr, sol, E = dis["pr"], dis["sol"], dis["pieza"]["E"]
+    red, d0 = sol["red"], np.asarray(sol["d"], float)
+    paso = dis.get("reequilibra", lambda *a: tr.equilibrar(pr, *a, cerca=3.0))
+    b = np.zeros(len(d0))
+    if previo is not None:
+        x = np.log(d0 / previo[0])
+        m = np.abs(x) > 0.01
+        b[m] = np.clip((z - previo[1])[m] / x[m], -8.0, 0.0)  # una rama más fina solo puede costar más
+    en = lambda d: z + b * np.log(np.asarray(d, float) / d0)
+    obj = pr.q / pr.q.sum()
+    mejor, y = None, np.log(d0)
+    for _ in range(6 if b.any() else 1):
+        d = paso(red, sol["N"], d0, en(np.exp(y)))
+        x, _p = tr.reparto(pr, red, E, d, en(d))
+        fallo = float(np.abs(x / obj - 1).max())
+        if mejor is None or fallo < mejor[0]:
+            mejor = (fallo, d)
+        if fallo < 0.01:
+            break
+        y = (y + np.log(d)) / 2
+    return mejor[1], en(mejor[1])
 
 
 def _corrige_espesores(f, g, K, pmin, antes):
@@ -121,7 +145,7 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
     con_cfd = con_cfd and bool(foam.available())
     hist, K, zcal, sol, antes = [], {}, None, None, {}
     mejor = cands = c = None
-    vol_c, d_c, v_c, avisos = 1.0, None, 0, []
+    vol_c, d_c, v_c, avisos, previo = 1.0, None, 0, [], None
     t0 = time.time()
     for v in range(1, vueltas + 1):
         paso = (v - 1) / vueltas
@@ -167,8 +191,9 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
         if f:
             K, cambia = _corrige_espesores(f, dis["pieza"], K, dis["perfil"]["pared_min"], antes)
         if c and not (e["reparto_cumple"] and e["perdida_cumple"]):
-            zcal = _calibra(dis, c, zcal)
-            d = dis.get("reequilibra", lambda *a: tr.equilibrar(pr, *a, cerca=3.0))(sol["red"], sol["N"], sol["d"], zcal)
+            medido = _calibra(dis, c, zcal)
+            d, zcal = _reequilibra(dis, medido, previo)
+            previo = (np.asarray(sol["d"], float), medido)
             r = tr.evaluar(pr, sol["red"], sol["N"], d, zcal)
             if r["castigo"] < 0.3 and not np.allclose(d, sol["d"]):
                 sol = {**sol, "d": d, **r}

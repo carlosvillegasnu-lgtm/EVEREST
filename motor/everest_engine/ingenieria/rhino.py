@@ -3,9 +3,11 @@
 EVEREST arranca un Rhino propio (otra ventana, minimizada; no toca el que tenga abierto el usuario), le hace ejecutar
 puente_rhino.py y le habla por un puerto local, una orden JSON por línea. Se cierra con EVEREST o tras un rato sin uso.
 """
+import glob
 import json
 import os
 import secrets
+import shutil
 import socket
 import struct
 import subprocess
@@ -52,6 +54,9 @@ class Puente:
         exe = ejecutable()
         if exe is None:
             raise ValueError("Rhino no está instalado en este equipo")
+        for v in glob.glob(os.path.join(tempfile.gettempdir(), "everest-rhino-*")):     # restos de sesiones cortadas
+            if time.time() - os.path.getmtime(v) > 86400:
+                shutil.rmtree(v, ignore_errors=True)
         self.carpeta = tempfile.mkdtemp(prefix="everest-rhino-")
         self.testigo = secrets.token_hex(16)
         with open(os.path.join(os.path.dirname(__file__), "puente_rhino.py"), encoding="utf-8") as f:
@@ -93,6 +98,7 @@ class Puente:
         except (OSError, ValueError):
             pass
         self.s.close()
+        shutil.rmtree(self.carpeta, ignore_errors=True)
 
 
 def orden_arranque(exe, guion):
@@ -186,27 +192,27 @@ def ficha(forma, f, tramos, suelo):
         m = n[g]
         ang.append(np.degrees(np.arccos(np.clip((m @ m.T).min(), -1, 1))))
     ang = np.array(ang or [0.0])
+    aviso = "" if d[v].max() < 0.3 and ang.max() < 12 else f"superficie mejorable: desviación {d[v].max():.2f} mm, arista de {ang.max():.0f}°"
     return {"parches": int(I.max()) + 1, "piezas": 1, "desviacion_max_mm": float(d[v].max()), "desviacion_p95_mm": float(np.percentile(d[v], 95)),
-            "desviacion_max_oculta_mm": float(d[~v].max()) if (~v).any() else 0.0, "angulo_max_grados": float(ang.max()), "angulo_p95_grados": float(np.percentile(ang, 95)), "aviso": ""}
+            "desviacion_max_oculta_mm": float(d[~v].max()) if (~v).any() else 0.0, "angulo_max_grados": float(ang.max()), "angulo_p95_grados": float(np.percentile(ang, 95)), "aviso": aviso}
 
 
 def nudos_con(lista, lado=0.63):
     """Constructor de nudos para manifold.disenar. Misma forma (el mismo campo); solo cambia quién la convierte en NURBS."""
     from .. import brep
-    carpeta = tempfile.mkdtemp(prefix="everest-nudos-")
-    ordenes, campos = [], []
-    for i, t in enumerate(lista):
-        f, lo, hi, corta = prepara_nudo(t)
-        with span("EVEREST", "malla fina del campo"):
-            V, T = malla_del_campo(f, lo, hi, t[2] / 5)
-        ordenes.append({"malla": escribe_malla(os.path.join(carpeta, f"{i}.evm"), V, T), "lado": lado * t[2], "salida": os.path.join(carpeta, f"{i}.stp"), "nombre": t[5]})
-        campos.append((f, lo, hi, corta))
-    r = pide("nudos", {"nudos": ordenes})
-    out = []
-    for t, o, (f, lo, hi, corta), x in zip(lista, ordenes, campos, r["nudos"]):
-        s = brep.import_step(o["salida"]) if hasattr(brep, "import_step") else brep.load(o["salida"])
-        fi = {**ficha(s, f, t[0], t[4]), "con": "Rhino", "rhino": x}
-        out.append((corta_placa(s, lo, hi, t[4]) if corta else s, fi))
+    with tempfile.TemporaryDirectory(prefix="everest-nudos-", ignore_cleanup_errors=True) as carpeta:
+        ordenes, campos, out = [], [], []
+        for i, t in enumerate(lista):
+            f, lo, hi, corta = prepara_nudo(t)
+            with span("EVEREST", "malla fina del campo"):
+                V, T = malla_del_campo(f, lo, hi, t[2] / 5)
+            ordenes.append({"malla": escribe_malla(os.path.join(carpeta, f"{i}.evm"), V, T), "lado": lado * t[2], "salida": os.path.join(carpeta, f"{i}.stp"), "nombre": t[5]})
+            campos.append((f, lo, hi, corta))
+        r = pide("nudos", {"nudos": ordenes})
+        for t, o, (f, lo, hi, corta), x in zip(lista, ordenes, campos, r["nudos"]):
+            s = brep.import_step(o["salida"])
+            fi = {**ficha(s, f, t[0], t[4]), "con": "Rhino", "rhino": x}
+            out.append((corta_placa(s, lo, hi, t[4]) if corta else s, fi))
     return out
 
 

@@ -170,6 +170,8 @@ def construir(enc, perfil, sis, pr, bocas, ancl, sol, K=None, nudos_con=None, ca
     E = pr.ejes(red, N, d)
     amin = perfil["angulo_min"]
     c = geo.Constructor(perfil, {"rapida": 1.0, "normal": 0.8, "fina": 0.6}[calidad], nudos_con=nudos_con)
+    alto_pletina = [fab.pletina(float(a["tornillo"][1:]), perfil["pared_min"], donde=a["nombre"]) * K.get("base", 1.0) for a in ancl]
+    c.zocalo = max([c.zocalo] + [h + 1.0 for h in alto_pletina])     # las ventanas empiezan por encima de las pletinas
     from .fisica import espesor_por_presion
     esp, gota = [], []
     regla = {}                                               # espesor que pide la presión en cada zona, sin corregir
@@ -228,14 +230,11 @@ def construir(enc, perfil, sis, pr, bocas, ancl, sol, K=None, nudos_con=None, ca
     # base: pletinas de los anclajes hasta lo que ya se apoya en la placa
     situar_anclajes(pr, red, E, d, ancl, aps, sis.tam)
     taladros = []
-    h_max = 0.0
     if ancl and not aps:
         raise ValueError("No hay nada apoyado en la placa a lo que unir los anclajes: acerca una boca o un tramo a la base")
-    for a in ancl:
+    for a, h in zip(ancl, alto_pletina):
         p = a["pos"][:2]
         rp = a["d_cabeza"] / 2 + 3.5
-        h = fab.pletina(float(a["tornillo"][1:]), perfil["pared_min"], donde=a["nombre"]) * K.get("base", 1.0)
-        h_max = max(h_max, h)
         x, y, r = min(aps, key=lambda s: _cerca(p, s[0], s[1])[1] - s[2])
         q, dist = _cerca(p, x, y)
         L = _norma(y - x)

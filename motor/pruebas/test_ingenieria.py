@@ -12,10 +12,13 @@ import tempfile
 import unittest
 from unittest import mock
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from everest_engine import brep  # noqa: E402
-from everest_engine.ingenieria import encargo, fabricacion, fisica, reglas, rhino, servicio  # noqa: E402
+from everest_engine.ingenieria import bucle, encargo, fabricacion, fisica, reglas, rhino, servicio, trazado  # noqa: E402
+from everest_engine.ingenieria import manifold as mf  # noqa: E402
 
 AGUA = "Manifold impreso en aluminio para agua, 25 L/min a 12 bar. Espacio 200 x 90 x 80 mm. Entrada G1/2 por la izquierda. 4 salidas G1/4 arriba cada 45 mm. 4 tornillos M5."
 CNC = {"proceso": "cnc", "material": "al6082", "fluido": "aceite", "caudal_l_min": 30, "presion_bar": 160, "espacio": [160, 60, 60],
@@ -120,6 +123,36 @@ class Encargo(unittest.TestCase):
         self.assertAlmostEqual(mu / rho * 1e6, 46.0, delta=0.5)          # ISO VG 46
 
 
+class Bucle(unittest.TestCase):
+    def test_aprende_de_la_vuelta_anterior(self):
+        """Con una «simulación» cuyas pérdidas dependen del diámetro (y el modelo no lo sabe), el reparto converge en pocas vueltas."""
+        enc = servicio.leer({"texto": AGUA})["encargo"]
+        perfil = fabricacion.perfil(enc["proceso"], enc["material"], enc["maquina"])
+        _, pr, bocas, _ = mf.preparar(enc, perfil, mf.orientar(enc, perfil)[0]["R"], None)
+        sol = trazado.resolver(pr, 1, True)[0]
+        red, n = sol["red"], len(sol["d"])
+        hojas = [red.camino(i)[-1] for i in range(len(bocas) - 1)]
+        z0, b, d0 = np.zeros(n), np.zeros(n), np.array(sol["d"], float)
+        z0[hojas], b[hojas] = [-0.7, -0.7, 1.0, 1.3], -6.0
+        obj, ve = pr.q / pr.q.sum(), pr.q.sum() / (math.pi * (bocas[0]["d_taladro"] / 2000) ** 2)
+
+        def vueltas(aprende):
+            d, z, previo, fallos = d0.copy(), np.zeros(n), None, []
+            for _ in range(5):
+                E = pr.ejes(red, sol["N"], d)
+                x, p = trazado.reparto(pr, red, E, d, z0 + b * np.log(d / d0))
+                fallos.append(float(np.abs(x / obj - 1).max()))
+                dis = {"pr": pr, "sol": {**sol, "d": d}, "pieza": {"E": E}, "bocas": bocas}
+                medido = bucle._calibra(dis, {"regimen": "laminar", "salidas_l_min": x * enc["caudal_l_min"], "perdida_pa": p - pr.rho * ve ** 2 / 2}, z)
+                nuevo, z = bucle._reequilibra(dis, medido, previo if aprende else None)
+                previo, d = (d, medido), nuevo
+            return fallos
+        con, sin = vueltas(True), vueltas(False)
+        self.assertGreater(con[0], 0.15)
+        self.assertLess(con[2], 0.03, con)
+        self.assertLess(con[2], sin[2])
+
+
 class Pieza(unittest.TestCase):
     """Genera de verdad, sin simular (unos segundos la mecanizada; medio minuto la impresa)."""
     def setUp(self):
@@ -136,7 +169,7 @@ class Pieza(unittest.TestCase):
         f = r["ficha"]
         self.assertTrue(f["valido"])
         self.assertEqual(f["solidos"], 1)
-        s = brep.import_step(os.path.join(self.c, r["ficheros"]["step"])) if hasattr(brep, "import_step") else brep.load(os.path.join(self.c, r["ficheros"]["step"]))
+        s = brep.import_step(os.path.join(self.c, r["ficheros"]["step"]))
         self.assertEqual(r["step"]["solidos"], 1)
         self.assertLess(abs(r["step"]["error_volumen_pct"]), 0.05)
         self.assertGreater(len(brep.faces(s)), 0)

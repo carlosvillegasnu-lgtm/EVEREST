@@ -179,6 +179,7 @@ class Constructor:
         self.alma = perfil.get("espesor_alma", 3.0)
         self.finura, self.tol = finura, tolerancia         # lado del parche / radio de la rama más fina
         self.pendientes, self.huecos = [], []
+        self.zocalo = 5.0                                    # alto de la franja que queda bajo las ventanas del alma
         self.nudos_con = nudos_con                           # constructor alternativo (Rhino)
         self.fichas = []
 
@@ -254,7 +255,7 @@ class Constructor:
 
     def _ventanas(self, k, a, b, e, ro):
         """Aligera las almas altas con huecos de techo a dos aguas, que se imprimen sin soporte."""
-        poste, zocalo = 2.0 * self.alma, 5.0
+        poste, zocalo = 2.0 * self.alma, self.zocalo
         L = _norma(b - a)
         alto = a[2] - ro / math.cos(math.radians(self.ang)) - self.alma - zocalo
         if L < 3.0 * poste or alto < 12.0:
@@ -402,7 +403,6 @@ class Constructor:
         def alambre(m, r):
             a = BRepBuilderAPI_MakeWire()
             f = math.radians(90 - self.ang)
-            c, s = r * math.cos(f), r * math.sin(f)
             for g0, g1 in ((-f, math.pi / 2), (math.pi / 2, math.pi + f)):
                 gm = (g0 + g1) / 2
                 q = [P(m.p(r * math.cos(g), r * math.sin(g))) for g in (g0, gm, g1)]

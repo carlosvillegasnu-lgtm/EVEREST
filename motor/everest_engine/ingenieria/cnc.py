@@ -8,15 +8,14 @@ import time
 
 import numpy as np
 
-from .. import brep
 from . import fabricacion as fab
 from . import fisica as fis
 from . import geometria as geo
 from . import trazado as tr
 from . import union
-from .manifold import Sistema, preparar
+from .manifold import preparar
 from .reglas import Cuaderno, regla
-from .trazado import _norma, _u
+from .trazado import _norma
 
 PUNTA = 1 / math.tan(math.radians(59))       # largo de la punta de una broca de 118° por mm de radio
 
@@ -266,7 +265,7 @@ def _tapon(d):
 def _construir(enc, perfil, sis, pr, bocas, ancl, sol, c, K):
     red, d = sol["red"], sol["d"]
     E = c["ejes"](d)
-    u, v, w, punto, us = c["u"], c["v"], c["w"], c["punto"], c["us"]
+    u, v, punto, us = c["u"], c["v"], c["punto"], c["us"]
     ent, sal = bocas[0], bocas[1:]
     ns, ne = np.asarray(sal[0]["dir"], float), np.asarray(ent["dir"], float)
     dg = float(d[c["gal"][0]]) if c["gal"] else float(d[0])
@@ -324,7 +323,6 @@ def _construir(enc, perfil, sis, pr, bocas, ancl, sol, c, K):
         herr.append(union.Pieza(geo.cono(np.asarray(p, float) + e * L, e, dd / 2, 0.0, dd / 2 * PUNTA), nombre))
         fab.esbeltez_taladro(L, dd, perfil["esbeltez_max"], donde=nombre)
         taladros.append({"nombre": nombre, "d_mm": dd, "largo_mm": round(float(L), 2), "desde": np.asarray(p).round(3).tolist(), "direccion": e.tolist()})
-    k0 = 0
     L_e = {True: abs((b if ne[u] < 0 else a) - ent["pos"][u])}.get(coaxial)
     destino = c["union"][0] if c["union"] is not None else punto(c["ue"] if c["ue"] is not None else 0.0)
     if L_e is None:
