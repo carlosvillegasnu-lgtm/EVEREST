@@ -174,10 +174,13 @@ public abstract class BrepNode : NodeType
 
     protected static GeometryKernel Kernel(EvalContext ctx) => ctx.KernelAs<GeometryKernel>();
 
-    protected static NodeOutputs Run(EvalContext ctx, string cmd, Dictionary<string, object?> args)
+    protected static NodeOutputs Run(EvalContext ctx, string cmd, Dictionary<string, object?> args) => Run(ctx, cmd, args, out _);
+
+    protected static NodeOutputs Run(EvalContext ctx, string cmd, Dictionary<string, object?> args, out JsonElement answer)
     {
         args["out"] = Kernel(ctx).NewWorkFile("brep", ".brep");
-        var shape = new BrepShape(Engine.Shared.Call(cmd, args));
+        answer = Engine.Shared.Call(cmd, args);
+        var shape = new BrepShape(answer);
         if (shape.VolumeMm3 <= 0) throw new InvalidOperationException("El resultado está vacío");
         var o = new NodeOutputs();
         o.Values["out"] = shape;
@@ -392,6 +395,8 @@ public static class BrepNodes
 		r.Add(new BrepFilletNode());
 		r.Add(new BrepAllowanceNode());
 		r.Add(new RebuildNode());
+		r.Add(new EncargoNode());
+		r.Add(new GrasshopperNode());
 		(string, string)[] array = new (string, string)[12]
 		{
 			("brep.box", "geo.box"),

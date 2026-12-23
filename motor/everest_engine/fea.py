@@ -23,7 +23,7 @@ from . import solvers, fastasm
 # ---------------------------------------------------------------- meshing
 
 @traced("gmsh", "mallado de tetraedros")
-def mesh_brep(brep_path, h, round_by=12):
+def mesh_brep(brep_path, h, round_by=12, h_min=None, algorithm=1):
     import gmsh
     gmsh.initialize(["", "-noenv"])
     try:
@@ -33,9 +33,9 @@ def mesh_brep(brep_path, h, round_by=12):
         gmsh.model.occ.importShapes(brep_path)
         gmsh.model.occ.synchronize()
         gmsh.option.setNumber("Mesh.MeshSizeMax", h)
-        gmsh.option.setNumber("Mesh.MeshSizeMin", h / 5)
+        gmsh.option.setNumber("Mesh.MeshSizeMin", h_min or h / 5)
         gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", round_by)  # elements in a full turn
-        gmsh.option.setNumber("Mesh.Algorithm3D", 1)
+        gmsh.option.setNumber("Mesh.Algorithm3D", algorithm)
         gmsh.model.mesh.generate(3)
         tags, coords, _ = gmsh.model.mesh.getNodes()
         types, _, nodes = gmsh.model.mesh.getElements(3)

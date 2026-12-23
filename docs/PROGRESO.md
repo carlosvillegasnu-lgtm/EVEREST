@@ -212,3 +212,61 @@ Objetivo: no depender de Oqton 3DXpert para preparar piezas LPBF. Todo con códi
   elástico (indican plastificación). Las deformaciones son orientativas hasta calibrar con la probeta.
 - Los formatos nativos de cada máquina no se escriben: CLI y 3MF/STL, que el software de la máquina importa.
 - Soportes en árbol, rayado de up/down-skin y estrategias por zonas: pendientes.
+
+
+## 2026-12-23 — De un texto o un croquis a la pieza (fases 1 a 5)
+Objetivo: no tocar CAD. Se escribe o se dibuja a mano qué hace falta y EVEREST diseña, simula y corrige la pieza. Guía:
+[ENCARGOS.md](ENCARGOS.md).
+- **Exacto + orgánico en un solo `.stp`**: tubos, codos, bocas y base en B-rep; solo los nudos nacen de un campo implícito y
+  se ajustan a NURBS. En las piezas impresas de prueba, entre el 83 y el 92 % del área es exacta. El STEP se vuelve a leer: un
+  sólido válido y el mismo volumen (0,000 % con nudos de EVEREST; hasta 0,006 % con nudos de Rhino).
+- **Fabricación desde el paso 0**: perfil de proceso, máquina y material con la fuente de cada dato. Dos familias: impresa
+  (LPBF) y mecanizada (bloque con brocas estándar, 100 % exacta). 18 reglas con fórmula, fuente y rango; el informe dice cuáles
+  han decidido cada medida.
+- **Corrección automática**: el CFD da a cada bifurcación su coeficiente de pérdida y el FEA a cada zona su espesor; se
+  rehace la pieza y se repite.
+- **Rhino y Grasshopper en segundo plano**, opcionales: nudos con QuadRemesh + SubD y nodo Grasshopper.
+- Pantalla `/encargo`, nodos «Pieza desde un encargo» y «Grasshopper» y 6 herramientas nuevas para Claude (MCP).
+
+### Fallos que ha destapado la prueba con encargos al azar
+- La pieza podía salirse del espacio pedido o llegar a una boca por dentro de la rosca. Ahora el trazado lo impide y se mide.
+- Una ventana de aligerado mordía la pared de otro tramo.
+- Un canal en gota no enlazaba con el vertical redondo tras el codo: quedaban paredes de 0,1 mm. Ahora hay transición reglada.
+- Las superficies de algunos nudos se plegaban al apretar la tolerancia. `subd.fit(best=True)` se queda con la mejor vuelta:
+  en el nudo más difícil, 8 de 8 mallas de control salen limpias; antes, 1 de 11.
+- El CFD engañaba: con celdas de 1/9 del canal, la misma pieza daba de un 5 a un 14 % de desvío según la celda. Ahora, 1/11,
+  segunda malla cerca de cumplir y tercera si no coinciden. El sesgo fijo de rozamiento (−16 %) tampoco valía para todos los
+  diámetros: se mide en cada estudio con un tubo recto de control.
+- El reparto se pasaba de largo de una vuelta a otra. Ahora cada vuelta estima, con las dos últimas medidas, cuánto cambia la
+  pérdida de cada rama con su diámetro. En la prueba sintética: 25 → 12 → 1 % frente a 25 → 12 → 11 % (y 6 % en la quinta).
+- En el bloque mecanizado, la corrección saltaba a brocas lejanas (de 6 a 11 mm), donde lo medido ya no vale, y el desvío subía
+  del 18 al 42 %. Ahora alejarse cuesta, como en las impresas.
+- En el PC, dos de las primeras tandas con nudos de Rhino acabaron mal: una no llegó a cumplir y otra no se dejó unir. Ahora un
+  nudo poco fiel se repite con otro parche y, si no se deja unir, lo hace EVEREST y lo dice. Después, 4 de 4 tandas seguidas
+  cumplen (de 140 a 142 MPa).
+- El límite de pérdida de carga se comparaba con la presión estática del CFD y se enseñaba la total. Ahora es la misma.
+
+### Resultados del bucle (FEA + CFD sobre la pieza final)
+| Encargo | Vueltas | Tensión (admisible) | Desvío de reparto (≤ 5 %) |
+|---|---|---|---|
+| Agua, AlSi10Mg, 12 bar, 1 a 4 | 2 | 62 → 63 MPa (100) | 28,2 → 3,3 % (±1,4 entre mallas) |
+| Aceite, 316L, 210 bar, 1 a 3 | 3 | 262 → 160 → 139 MPa (145) | 9,4 → 2,8 % (±0,4) |
+| Aceite, bloque 6082 mecanizado, 160 bar, 1 a 3 | 2 | 73 → 72 MPa (97) | 17,9 → 4,2 % (±0,1) |
+
+El CFD no se repite exactamente: otra tanda del caso de agua, con el mismo primer diseño, dio 29,9 % y acabó en 3 vueltas con 1,7 % (±2,3).
+Por eso cerca de cumplir se contrasta con más mallas y se informa la dispersión.
+
+Encargos al azar, con y sin zonas prohibidas (sin simular): 21. Dan 17 piezas correctas y 4 rechazos con su motivo, porque no
+hay trazado fabricable en ese espacio o las bocas se pisan. Croquis sintéticos leídos por Claude a partir de la imagen: 5 de 5.
+
+En Windows: la aplicación completa arranca, usa Rhino 8 para los nudos y corrige sola la pieza de aceite de 257 a 140 MPa en tres
+vueltas y unos 90 s (332 caras en vez de 726). El nodo Grasshopper recalcula el colector de la turbina a otra potencia. Allí no
+hay OpenFOAM: el reparto queda en el modelo 1D.
+
+### Límites
+- Una sola familia: manifold de una entrada, impreso o mecanizado.
+- Sin OpenFOAM el reparto no se corrige, y el modelo 1D solo no basta: da por bueno el primer diseño del bloque mecanizado, que
+  en el CFD se desvía un 18 %.
+- Los croquis de prueba son dibujos generados que imitan el trazo a mano; faltan fotos de croquis reales.
+- Nada se ha fabricado ni ensayado. Fatiga, estanqueidad y deformación al imprimir no se comprueban en este flujo.
+- Pruebas .NET: 56 de 57. `EvaluationCanBeCancelledBetweenNodes` ya fallaba con las bibliotecas originales de EVEREST 5.

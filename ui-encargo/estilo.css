@@ -1,0 +1,41 @@
+:root{--graphite:#17191c;--panel:#202328;--panel-2:#272b31;--line:#353a41;--control:#3f454e;--paper:#ece8e0;--muted:#a7a8a6;--melt:#f2a33a;--melt-ink:#1d1406;--glacier:#9cc8e4;--ok:#6cc287;--fail:#e5604d;font:14px/1.45 "Barlow","Segoe UI",system-ui,sans-serif;color:var(--paper);background:var(--graphite);color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:18px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.marca{display:flex;gap:8px;align-items:center;color:var(--muted);text-decoration:none;letter-spacing:.08em;font-weight:600}
+h1{font-size:17px;margin:0;font-weight:600}h2{font-size:15px;margin:22px 0 8px;font-weight:600}
+.anteriores{margin-left:auto;color:var(--muted)}
+main{flex:1;display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);min-height:0}
+.pide{padding:4px 20px 28px;border-right:1px solid var(--line);overflow:auto}
+.muestra{padding:20px;overflow:auto;display:flex;flex-direction:column;gap:18px;min-width:0}
+textarea,select,input[type=number]{width:100%;background:var(--panel-2);color:var(--paper);border:1px solid var(--control);border-radius:4px;padding:8px 10px;font:inherit}
+textarea{resize:vertical;font-size:15px}
+.anteriores select{width:auto;margin-left:6px;padding:5px 8px}
+button{font:inherit;color:var(--paper);background:var(--panel-2);border:1px solid var(--control);border-radius:4px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--muted)}button:disabled{opacity:.5;cursor:default}
+.principal{background:var(--melt);color:var(--melt-ink);border-color:var(--melt);font-weight:600;margin-top:10px}
+:focus-visible{outline:2px solid var(--glacier);outline-offset:2px}
+.nota{color:var(--muted);margin:6px 0}
+#error{color:var(--fail);margin:10px 0}
+.campo{display:grid;grid-template-columns:minmax(0,1fr) 172px;gap:10px;align-items:center;padding:4px 0}
+.campo select,.campo input[type=number]{padding:5px 8px}.campo input[type=checkbox]{width:18px;height:18px;justify-self:start;accent-color:var(--melt)}
+.campo span small{display:block;color:var(--melt)}
+#supuestos ul{margin:6px 0 0;padding-left:18px;color:var(--muted)}
+#vacio{margin:auto;color:var(--muted);max-width:36ch;text-align:center;font-size:16px}
+#papel{margin:0;background:#f6f3ec;border-radius:4px;padding:10px 14px}#papel.abajo{order:9}#papel svg{width:100%;height:auto;display:block;max-height:70vh}
+.fila{display:flex;gap:14px;align-items:center;margin-bottom:8px}.fila span{color:var(--muted);font-variant-numeric:tabular-nums}.fila button{margin-left:auto}
+progress{width:100%;height:6px;accent-color:var(--melt)}
+#visor{position:relative;border:1px solid var(--line);border-radius:4px;background:#1b1e22}
+#lienzo3d{width:100%;height:min(62vh,640px);display:block;touch-action:none}
+.controles{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+.controles select{width:auto;padding:4px 8px}.controles label{display:flex;gap:8px;align-items:center}
+#corte{accent-color:var(--glacier)}
+#leyenda{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:0 0 0 auto;padding:0;color:var(--muted)}#leyenda i{display:inline-block;width:10px;height:10px;margin-right:6px}
+.veredicto{font-size:18px;font-weight:600;margin:0 0 8px}.veredicto.si{color:var(--ok)}.veredicto.no{color:var(--fail)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:500}
+td.si{color:var(--ok)}td.no{color:var(--fail)}td.nc{color:var(--muted)}
+.acciones{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.acciones a{color:var(--paper);text-decoration:none;border:1px solid var(--control);border-radius:4px;padding:7px 14px;background:var(--panel-2)}.acciones a.principal{color:var(--melt-ink);background:var(--melt);border-color:var(--melt);margin:0}
+.avisos{border:1px solid var(--melt);border-radius:4px;padding:8px 12px;margin:10px 0}.avisos p{margin:3px 0}
+details summary{cursor:pointer;color:var(--muted);margin-top:12px}
+.tabla{overflow-x:auto}
+@media (max-width:860px){main{grid-template-columns:1fr}.pide{border-right:0;border-bottom:1px solid var(--line)}#leyenda{margin-left:0}}

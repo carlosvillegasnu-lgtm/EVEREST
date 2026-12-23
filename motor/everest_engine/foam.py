@@ -145,7 +145,42 @@ def _w(case, rel, cls, obj, body):
         f.write(HEADER.format(cls=cls, obj=obj) + body)
 
 
-def _case(case, lo, hi, h, inside, patches, nu, turb, iters, procs):
+def _patch_list(path, patch):
+    """Values of one patch in an ASCII field file (list or uniform)."""
+    with open(path) as f:
+        t = f.read()
+    m = re.search(r"\b" + re.escape(patch) + r"\s*\{(.*?)\n    \}", t[t.index("boundaryField"):], re.S)
+    if not m:
+        return np.zeros(0)
+    b = m.group(1)
+    m = re.search(r"\bvalue\s+nonuniform\s+List<scalar>\s*(\d+)\s*\((.*?)\)", b, re.S)
+    if m:
+        return np.array(m.group(2).split(), float)
+    m = re.search(r"\bvalue\s+uniform\s+([-+.\deE]+)", b)
+    return np.array([float(m.group(1))]) if m and float(m.group(1)) else np.zeros(0)
+
+
+def _settled(case, patches, rho):
+    """Flow of every opening and pressure drop at the iterations kept on disk, and how much they still move (%): what tells
+    whether the answer has settled, whatever the residuals do."""
+    procs = sorted(d for d in os.listdir(case) if re.fullmatch(r"processor\d+", d)) or ["."]
+    its = sorted(int(d) for d in os.listdir(os.path.join(case, procs[0])) if d.isdigit() and int(d) > 0)
+    its = [t for t in its if all(os.path.exists(os.path.join(case, p, str(t), "phi")) for p in procs)]
+    if len(its) < 2:
+        return None
+    flows, dp = {}, []
+    for nm, c, *_ in patches:
+        flows[c["name"]] = [abs(sum(float(_patch_list(os.path.join(case, p, str(t), "phi"), f"fluid_{nm}").sum()) for p in procs)) * 60000 for t in its]
+        if nm.startswith("inlet"):
+            ps = [np.concatenate([_patch_list(os.path.join(case, p, str(t), "p"), f"fluid_{nm}") for p in procs]) for t in its]
+            dp = [float(x.mean()) * rho for x in ps] if all(len(x) for x in ps) else []     # a zero-gradient patch stores no values
+    q0 = max(max(v) for v in flows.values()) or 1e-30
+    return {"iterations": its, "flows_l_min": flows, "pressure_pa": dp, "window": its[-1] - its[0],
+            "flow_change_pct": max(float(np.ptp(v)) for v in flows.values()) / q0 * 100,
+            "pressure_change_pct": float(np.ptp(dp)) / max(abs(dp[-1]), 1e-30) * 100 if dp else 0.0}
+
+
+def _case(case, lo, hi, h, inside, patches, nu, turb, iters, procs, ks=0.0, monitor=False, level=1):
     n = [max(4, int(math.ceil((hi[k] - lo[k]) / h))) for k in range(3)]
     _w(case, "system/blockMeshDict", "dictionary", "blockMeshDict", f"""
 convertToMeters 1;
@@ -154,7 +189,7 @@ vertices ( ({lo[0]} {lo[1]} {lo[2]}) ({hi[0]} {lo[1]} {lo[2]}) ({hi[0]} {hi[1]} 
 blocks ( hex (0 1 2 3 4 5 6 7) ({n[0]} {n[1]} {n[2]}) simpleGrading (1 1 1) );
 boundary ( background {{ type patch; faces ( (0 3 2 1) (4 5 6 7) (0 1 5 4) (2 3 7 6) (0 4 7 3) (1 2 6 5) ); }} );
 """)
-    regions = "\n".join(f"                {nm} {{ level (1 1); patchInfo {{ type patch; }} }}" for nm, *_ in patches)
+    regions = "\n".join(f"                {nm} {{ level ({level} {level}); patchInfo {{ type patch; }} }}" for nm, *_ in patches)
     _w(case, "system/snappyHexMeshDict", "dictionary", "snappyHexMeshDict", f"""
 castellatedMesh true; snap true; addLayers false;
 geometry {{ fluid.stl {{ type triSurfaceMesh; name fluid; }} }};
@@ -166,7 +201,7 @@ castellatedMeshControls
     {{
         fluid
         {{
-            level (1 1);
+            level ({level} {level});
             patchInfo {{ type wall; }}
             regions
             {{
@@ -188,7 +223,7 @@ mergeTolerance 1e-6;
 """)
     _w(case, "system/controlDict", "dictionary", "controlDict", f"""
 application simpleFoam; startFrom latestTime; startTime 0; stopAt endTime; endTime {iters}; deltaT 1;
-writeControl timeStep; writeInterval {iters}; purgeWrite 1; writeFormat ascii; writePrecision 8; writeCompression off;
+writeControl timeStep; writeInterval {max(1, iters // 12) if monitor else iters}; purgeWrite {4 if monitor else 1}; writeFormat ascii; writePrecision 8; writeCompression off;
 timeFormat general; timePrecision 6; runTimeModifiable true;
 """)
     _w(case, "system/fvSchemes", "dictionary", "fvSchemes", """
@@ -251,7 +286,7 @@ relaxationFactors { equations { U 0.9; ".*" 0.9; } fields { p 0.9; } }
         _w(case, "0/omega", "volScalarField", "omega", "dimensions [0 0 -1 0 0 0 0];\ninternalField uniform 1;\nboundaryField\n{\n" + "\n".join(w_b) +
            "\n    \".*walls\" { type omegaWallFunction; value uniform 1; }\n}\n")
         _w(case, "0/nut", "volScalarField", "nut", "dimensions [0 2 -1 0 0 0 0];\ninternalField uniform 0;\nboundaryField\n{\n" + "\n".join(nut_b) +
-           "\n    \".*walls\" { type nutkWallFunction; value uniform 0; }\n}\n")
+           "\n    \".*walls\" { type " + (f"nutURoughWallFunction; roughnessHeight {ks / 1000:.6e}; roughnessConstant 0.5; roughnessFactor 1" if ks > 0 else "nutkWallFunction") + "; value uniform 0; }\n}\n")
 
 
 def _read_vtp(path):
@@ -313,9 +348,10 @@ def study(args):
         inside = (o + (np.array([i, j, k]) + 0.5) * float(args["h"])) / 1000
         lo = np.asarray(args["min_mm"]) / 1000 - 2 * h
         hi = np.asarray(args["max_mm"]) / 1000 + 2 * h
-        # cell size of the background: twice the target (snappy refines the surface one level)
+        # cell size of the background: the target times 2^level (snappy refines the surface that many levels)
         procs = max(1, min(os.cpu_count() or 1, int(args.get("processes", os.cpu_count() or 1))))
-        _case(case, lo, hi, 2 * h, inside, patches, mu / rho, args.get("turbulence", "laminar"), int(args.get("iterations", 500)), procs)
+        level = max(1, int(args.get("background_level", 1)))
+        _case(case, lo, hi, 2 ** level * h, inside, patches, mu / rho, args.get("turbulence", "laminar"), int(args.get("iterations", 500)), procs, float(args.get("roughness_ks_mm", 0) or 0), bool(args.get("monitor")), level)
     log = open(os.path.join(case, "everest.log"), "w")
     steps = [("blockMesh", "malla de fondo"), ("snappyHexMesh -overwrite", "malla del fluido (snappyHexMesh)")]
     for cmd, what in steps:
@@ -378,7 +414,7 @@ def study(args):
              "total_ms": (time.time() - t0) * 1000, "iterations": n_iter, "converged": converged, "case": case,
              "mass_balance_pct": abs(qin - qout) / max(qin, 1e-30) * 100}
     return {"inlets": res_in, "outlets": res_out, "pressure_drop_pa": max((r_["pressure_drop_pa"] for r_ in res_in), default=0.0),
-            "max_velocity_m_s": vmax, "flow_in_l_min": qin, "flow_out_l_min": qout, "energy": {}, "warnings": warn, "solver_card": info_}
+            "max_velocity_m_s": vmax, "flow_in_l_min": qin, "flow_out_l_min": qout, "energy": {}, "warnings": warn, "solver_card": info_, "history": _settled(case, patches, rho) if args.get("monitor") else None}
 
 
 def _fields(vdir, args, rho):
@@ -417,24 +453,19 @@ def _fields(vdir, args, rho):
             cells.append(("tetra", np.concatenate([d[:, [0, 1, 2, 4]], d[:, [0, 2, 3, 4]]])))
     meshio.write(args["vtu"], meshio.Mesh(pts, cells, point_data=fields))
     # outer surface of the volume mesh for display (faces used by one cell only)
-    from collections import Counter
-    faces = []
+    tris = []
+    quads = []
     for t, d in cells:
         loc = [[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]] if t == "tetra" else \
               [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
-        for f in loc:
-            faces.append(d[:, f])
-    tris = []
-    keyc = Counter()
-    allf = []
-    for F in faces:
-        for row in F:
-            allf.append(row)
-            keyc[tuple(sorted(row))] += 1
-    for row in allf:
-        if keyc[tuple(sorted(row))] == 1:
-            tris.append([row[0], row[1], row[2]])
-            if len(row) == 4:
-                tris.append([row[0], row[2], row[3]])
+        (tris if t == "tetra" else quads).extend(d[:, f] for f in loc)
+    keep = []
+    for group, width in ((tris, 3), (quads, 4)):
+        if group:
+            F = np.concatenate(group)
+            _, first, count = np.unique(np.sort(F, axis=1), axis=0, return_index=True, return_counts=True)
+            F = F[first[count == 1]]
+            keep += [F] if width == 3 else [F[:, [0, 1, 2]], F[:, [0, 2, 3]]]
+    tris = np.concatenate(keep) if keep else np.zeros((0, 3), np.int64)
     write_field(args["field"], pts, np.array(tris, dtype=np.int64).reshape(-1, 3), fields)
     return float(vm.max()), int(sum(len(b.data) for b in m.cells))

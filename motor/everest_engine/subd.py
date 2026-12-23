@@ -146,9 +146,10 @@ def _unit(g):
     return g / np.maximum(np.linalg.norm(g, axis=1), 1e-9)[:, None]
 
 
-def fit(C, Q, field, lo, hi, iters=45, tick=None, log=None, up=1.7, down=0.7, wmax=3e4):
+def fit(C, Q, field, lo, hi, iters=45, tick=None, log=None, up=1.7, down=0.7, wmax=3e4, best=False):
     """Control points of the smoothest surface whose samples s satisfy lo <= field(s) <= hi (field = distance, mm).
-    lo and hi may depend on the point: functions of xyz."""
+    lo and hi may depend on the point: functions of xyz. best: return the closest iterate instead of the last one; where the
+    patch is coarse for the shape, the growing weights can end up folding a surface that was fine a few rounds earlier."""
     M, val, twin = bezier_matrix(Q, len(C))
     nf, n = len(Q), len(C)
     u, v = grid(5, ends=True)
@@ -158,7 +159,7 @@ def fit(C, Q, field, lo, hi, iters=45, tick=None, log=None, up=1.7, down=0.7, wm
     size = np.sqrt(np.median(np.linalg.norm(np.cross(C[Q[:, 2]] - C[Q[:, 0]], C[Q[:, 3]] - C[Q[:, 1]]), axis=1) / 2))
     K3 = sp.block_diag([K + 0.02 * sp.identity(n)] * 3).tocsr()
     w = np.zeros(S.shape[0])
-    calm = 0
+    calm, top = 0, None
     for it in range(iters):
         X = S @ C
         d, g = field(X), _unit(field.grad(X))
@@ -168,6 +169,10 @@ def fit(C, Q, field, lo, hi, iters=45, tick=None, log=None, up=1.7, down=0.7, wm
         l, h = lo(X), hi(X)
         under, over = d < l, d > h
         act = under | over
+        if best and it > 6:
+            e = float(np.maximum(l - d, d - h).max())
+            if top is None or e < top[0]:
+                top = (e, C)
         w = np.where(act, np.minimum(np.maximum(w, 4.0) * up, wmax), w * down)
         k = np.flatnonzero(w > 0.05)
         t = np.where(under, l, h)
@@ -188,6 +193,13 @@ def fit(C, Q, field, lo, hi, iters=45, tick=None, log=None, up=1.7, down=0.7, wm
         calm = calm + 1 if act.mean() < 2e-3 and np.percentile(ln, 99) < 0.01 * size else 0
         if it > 12 and calm >= 2:
             break
+    if top is not None:
+        X = S @ C
+        d = field(X)
+        g, nn = _unit(field.grad(X)), _unit(np.cross(Du @ C, Dv @ C))
+        d = np.where((g * nn).sum(1) < -0.2, -np.abs(d) - 0.1 * size, d)
+        if float(np.maximum(lo(X) - d, d - hi(X)).max()) > top[0]:
+            C = top[1]
     return C, M, val, it + 1
 
 
