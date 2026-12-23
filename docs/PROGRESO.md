@@ -249,9 +249,12 @@ Objetivo: no tocar CAD. Se escribe o se dibuja a mano qué hace falta y EVEREST 
 ### Resultados del bucle (FEA + CFD sobre la pieza final)
 | Encargo | Vueltas | Tensión (admisible) | Desvío de reparto (≤ 5 %) |
 |---|---|---|---|
-| Agua, AlSi10Mg, 12 bar, 1 a 4 | 3 | 62 → 64 → 62 MPa (100) | 29,9 → 8,3 → 1,7 % (±2,3 entre mallas) |
+| Agua, AlSi10Mg, 12 bar, 1 a 4 | 2 | 62 → 63 MPa (100) | 28,2 → 3,3 % (±1,4 entre mallas) |
 | Aceite, 316L, 210 bar, 1 a 3 | 3 | 262 → 160 → 139 MPa (145) | 9,4 → 2,8 % (±0,4) |
 | Aceite, bloque 6082 mecanizado, 160 bar, 1 a 3 | 2 | 73 → 72 MPa (97) | 17,9 → 4,2 % (±0,1) |
+
+El CFD no se repite exactamente: otra tanda del caso de agua, con el mismo primer diseño, dio 29,9 % y acabó en 3 vueltas con 1,7 % (±2,3).
+Por eso cerca de cumplir se contrasta con más mallas y se informa la dispersión.
 
 Encargos al azar, con y sin zonas prohibidas (sin simular): 21. Dan 17 piezas correctas y 4 rechazos con su motivo, porque no
 hay trazado fabricable en ese espacio o las bocas se pisan. Croquis sintéticos leídos por Claude a partir de la imagen: 5 de 5.
