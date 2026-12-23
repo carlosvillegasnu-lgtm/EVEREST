@@ -150,7 +150,7 @@ def _resultado(enc, r, comprobado, recorrido):
         est.append(("Reparto de caudal", f"se desvía un {h['desviacion_reparto_pct']:.1f} %{duda}, permitido {enc['reparto_tol_pct']:g} %", h["reparto_cumple"]))
     if c:
         lim = enc["perdida_max_bar"]
-        est.append(("Pérdida de carga", f"{h['perdida_corregida_pa'] / 1e5:.3f} bar" + (f", máximo {lim:g} bar" if lim else ""), h["perdida_cumple"] if lim else None))
+        est.append(("Pérdida de carga", f"{h['perdida_corregida_pa'] / 1e5:.3f} bar" + (f", máximo {lim:g} bar" if lim else ""), h["perdida_cumple"] if lim else "sin límite"))
     else:
         est.append(("Reparto y pérdida", f"solo modelo 1D: {h['modelo_1d']['perdida_pa'] / 1e5:.3f} bar", None))
     if im["tipo"] == "mecanizado":
@@ -163,7 +163,7 @@ def _resultado(enc, r, comprobado, recorrido):
     avisos = list(r["avisos"]) + list(dis["cuaderno"].avisos) + [f"{n['nombre']}: {n['aviso']}" for n in g["nudos"] if n.get("aviso")] + (c or {}).get("avisos", [])
     if not r["cumple"]:
         avisos.insert(0, f"Tras {len(r['historial'])} {'vuelta' if len(r['historial']) == 1 else 'vueltas'} no se cumple todo. Se entrega la vuelta {r['vuelta']}, la que menos se aleja")
-    sin = list(informe.SIN_COMPROBAR)
+    sin = informe.sin_comprobar(enc["proceso"])
     if not c:
         sin.insert(0, "Reparto de caudal y pérdida con CFD: no se ha ejecutado (falta OpenFOAM o se pidió sin simular).")
     if not f:

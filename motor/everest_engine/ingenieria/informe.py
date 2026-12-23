@@ -25,6 +25,8 @@ def _n(v, d=2):
 
 
 def _si(b):
+    if b is None or isinstance(b, str):
+        return b or "sin comprobar"
     return '<span class="ok">cumple</span>' if b else '<span class="no">no cumple</span>'
 
 
@@ -35,7 +37,7 @@ def html_de(enc, d, recorrido=None):
          f"<p>Generado por EVEREST a partir de texto o croquis, sin CAD. Trazado «{e(d['topologia'])}», orientación {e(d['orientacion']['nombre'])} ({e(d['orientacion']['motivo'])}).</p>"]
     est = d.get("estado", {})
     if est:
-        h.append("<h2>Resultado</h2><table>" + "".join(f"<tr><td>{e(q)}</td><td>{e(v)}</td><td>{_si(c) if c is not None else 'sin comprobar'}</td></tr>" for q, v, c in est) + "</table>")
+        h.append("<h2>Resultado</h2><table>" + "".join(f"<tr><td>{e(q)}</td><td>{e(v)}</td><td>{_si(c)}</td></tr>" for q, v, c in est) + "</table>")
     for a in d.get("avisos", []):
         h.append(f'<div class="av">{e(a)}</div>')
     h.append("<h2>Lo que se pidió</h2>" + croquis.svg(enc, recorrido))
@@ -49,10 +51,10 @@ def html_de(enc, d, recorrido=None):
         h.append("<table><tr><th>Nudo (implícito → NURBS)<th class=n>Parches<th class=n>Desviación máx.<th class=n>Desviación p95<th class=n>Quiebro máx. entre parches</tr>" + "".join(
             f"<tr><td>{e(n['nombre'])}<td class=n>{n['parches']}<td class=n>{_n(n['desviacion_max_mm'], 3)} mm<td class=n>{_n(n['desviacion_p95_mm'], 3)} mm<td class=n>{_n(n['angulo_max_grados'], 1)}°</tr>" for n in d["nudos"]) + "</table>")
     if d.get("historial"):
-        h.append("<h2>Vueltas del bucle</h2><table><tr><th>Vuelta<th>Diámetros (mm)<th>Espesores (mm)<th class=n>Masa<th class=n>Tensión máx.<th class=n>Desvío de reparto<th class=n>Pérdida (CFD)<th></tr>")
+        h.append("<h2>Vueltas del bucle</h2><table><tr><th>Vuelta<th>Diámetros (mm)<th>Espesores (mm)<th class=n>Masa<th class=n>Tensión máx.<th class=n>Desvío de reparto<th class=n>Pérdida<th></tr>")
         for x in d["historial"]:
             h.append(f"<tr><td>{x['vuelta']}<td>{' · '.join(_n(v, 1) for v in x['diametros_mm'])}<td>{' · '.join(_n(v, 1) for v in x['espesores_mm'])}<td class=n>{_n(x['masa_g'], 0)} g"
-                     f"<td class=n>{_n(x.get('tension_mpa'), 0)} MPa<td class=n>{_n(x.get('desviacion_reparto_pct'), 1)} %<td class=n>{_n(x['perdida_pa'] / 1e5, 3) if 'perdida_pa' in x else '–'} bar<td>{_si(x['cumple'])}</tr>")
+                     f"<td class=n>{_n(x.get('tension_mpa'), 0)} MPa<td class=n>{_n(x.get('desviacion_reparto_pct'), 1)} %<td class=n>{_n(x['perdida_corregida_pa'] / 1e5, 3) if 'perdida_corregida_pa' in x else '–'} bar<td>{_si(x['cumple'])}</tr>")
         h.append("</table>")
     f = d.get("fea")
     if f:
@@ -62,8 +64,8 @@ def html_de(enc, d, recorrido=None):
     c = d.get("cfd")
     if c:
         h.append(f"<h2>Caudales (CFD)</h2><p>OpenFOAM, {e(c['regimen'])}, {_n(c['celdas'], 0)} celdas de {_n(c['h_mm'], 2)} mm, pared rugosa. Balance de masa: {_n(c['error_masa_pct'], 2)} %. Cambio en la parte final: {_n(c['variacion_final_pct'], 1)} %. "
-                 + (f"En un tubo recto de control, con la misma celda, el CFD da un {_n(abs(c['sesgo_rozamiento']) * 100, 0)} % {'menos' if c['sesgo_rozamiento'] < 0 else 'más'} de rozamiento que la correlación de Churchill; la pérdida corregida lo tiene en cuenta. " if "sesgo_rozamiento" in c else "")
-                 + "No incluye los racores.</p>")
+                 + (f"En un tubo recto de control, con la misma celda, el CFD da un {_n(abs(c['sesgo_rozamiento']) * 100, 0)} % {'menos' if c['sesgo_rozamiento'] < 0 else 'más'} de rozamiento que la correlación de Churchill; la pérdida de carga ya lo descuenta. " if "sesgo_rozamiento" in c else "")
+                 + "La pérdida va de la presión total a la entrada a la estática en las salidas y no incluye los racores.</p>")
         h.append("<table><tr><th>Salida<th class=n>Caudal<th class=n>Parte</tr>" + "".join(f"<tr><td>{e(b['nombre'])}<td class=n>{_n(q)} L/min<td class=n>{_n(r * 100, 1)} %</tr>" for b, q, r in zip(enc["salidas"], c["salidas_l_min"], c["reparto"])) + "</table>")
         if len(c.get("mallas") or []) > 1:
             h.append(f"<p>Contrastado con {len(c['mallas'])} mallas; vale la mediana. Entre ellas el reparto se mueve ±{_n(c['incertidumbre_reparto_pct'], 1)} %.</p><table><tr><th>Celda<th class=n>Celdas<th class=n>Reparto</tr>"
@@ -94,8 +96,10 @@ def html_de(enc, d, recorrido=None):
     return "".join(h)
 
 
-SIN_COMPROBAR = ["Fatiga por ciclos de presión.", "Estanqueidad y fuerza de apriete de los racores.", "Tensiones y deformación de la impresión (EVEREST las calcula aparte, en «Simulación del proceso»).",
-                 "Los valores del proceso marcados como «práctica habitual»: hay que sustituirlos por los de la máquina y el material reales.", "Ensayo físico: nada de esto sustituye una prueba de presión."]
+def sin_comprobar(proceso):
+    return ["Fatiga por ciclos de presión.", "Estanqueidad y fuerza de apriete de los racores."] + (
+        [] if proceso == "cnc" else ["Tensiones y deformación de la impresión (EVEREST las calcula aparte, en «Simulación del proceso»)."]) + [
+        "Los valores del proceso marcados como «práctica habitual»: hay que sustituirlos por los de la máquina y el material reales.", "Ensayo físico: nada de esto sustituye una prueba de presión."]
 
 
 def guarda_json(ruta, d):

@@ -131,7 +131,7 @@ async function resultado(id, d) {
   $("papel").classList.add("abajo");
   $("visor").hidden = $("resultado").hidden = false;
   const f = (n, x = "") => `/api/encargo/${id}/fichero/${encodeURIComponent(n)}${x}`;
-  const fila = (v) => (v === true ? '<td class="si">cumple</td>' : v === false ? '<td class="no">no cumple</td>' : '<td class="nc">sin comprobar</td>');
+  const fila = (v) => (v === true ? '<td class="si">cumple</td>' : v === false ? '<td class="no">no cumple</td>' : `<td class="nc">${esc(v || "sin comprobar")}</td>`);
   const simulado = d.fea || d.cfd;
   $("resultado").innerHTML = `
     <p class="veredicto ${d.cumple ? "si" : "no"}">${d.cumple ? (simulado ? "Cumple lo comprobado" : "Diseñada por reglas, sin simular") : "No cumple todo"}</p>

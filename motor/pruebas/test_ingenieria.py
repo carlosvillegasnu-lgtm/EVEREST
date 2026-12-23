@@ -181,6 +181,17 @@ class Bucle(unittest.TestCase):
         x, _ = trazado.reparto(dis["pr"], dis["sol"]["red"], dis["pieza"]["E"], nuevo, z)
         self.assertLess(np.abs(x * 3 - 1).max(), 0.05)
 
+    def test_la_perdida_que_se_compara_es_la_que_se_informa(self):
+        """El CFD da la presión estática; el límite del encargo es sobre la total, con la velocidad de entrada."""
+        enc = servicio.leer({"datos": {**CNC, "perdida_max_bar": 0.34}})["encargo"]
+        c = {"regimen": "laminar", "salidas_l_min": [10.0] * 3, "reparto": [1 / 3] * 3, "perdida_pa": 33900.0, "converge": True, "h_mm": 0.6}
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(comprobar, "caudales", return_value=c):
+            r = bucle.optimizar(enc, t, vueltas=1, con_fea=False)
+        h = r["historial"][0]
+        self.assertGreater(h["perdida_corregida_pa"], 34000)
+        self.assertFalse(h["perdida_cumple"])
+        self.assertFalse(r["cumple"])
+
 
 class Respaldo(unittest.TestCase):
     """Si un nudo no se deja unir, se repite con otro parche y, si era de Rhino, lo acaba haciendo EVEREST."""

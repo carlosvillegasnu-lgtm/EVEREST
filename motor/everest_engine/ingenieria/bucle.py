@@ -125,7 +125,7 @@ def _falta(e, enc):
     if "reparto" in e:
         s += max(0.0, e["desviacion_reparto_pct"] / enc["reparto_tol_pct"] - 1)
         if enc["perdida_max_bar"]:
-            s += 5 * max(0.0, e["perdida_pa"] / 1e5 / enc["perdida_max_bar"] - 1)
+            s += 5 * max(0.0, e["perdida_corregida_pa"] / 1e5 / enc["perdida_max_bar"] - 1)
     return s
 
 
@@ -182,8 +182,9 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
         if c:
             desv = float(np.abs(np.array(c["reparto"]) / obj - 1).max() * 100) if len(obj) > 1 else 0.0
             pmax = enc["perdida_max_bar"]
-            e.update(reparto=c["reparto"], desviacion_reparto_pct=desv, perdida_pa=c["perdida_pa"], reparto_cumple=desv <= enc["reparto_tol_pct"],
-                     incertidumbre_reparto_pct=c.get("incertidumbre_reparto_pct"), perdida_cumple=pmax is None or c["perdida_pa"] / 1e5 <= pmax, cfd_estable=c["converge"], cfd_de_vuelta=v_c)
+            p = tr.reparto(pr, sol["red"], dis["pieza"]["E"], sol["d"], _calibra(dis, c, zcal))[1]     # con la presión dinámica de entrada y sin el sesgo de rozamiento
+            e.update(reparto=c["reparto"], desviacion_reparto_pct=desv, perdida_pa=c["perdida_pa"], perdida_corregida_pa=p, reparto_cumple=desv <= enc["reparto_tol_pct"],
+                     incertidumbre_reparto_pct=c.get("incertidumbre_reparto_pct"), perdida_cumple=pmax is None or p / 1e5 <= pmax, cfd_estable=c["converge"], cfd_de_vuelta=v_c)
         e["segundos"] = round(time.time() - t0, 1)
         hist.append(e)
         bien = im["cumple"] and e.get("resistencia_cumple", True) and e.get("reparto_cumple", True) and e.get("perdida_cumple", True)
@@ -211,8 +212,5 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
         if not cambia:
             break
     _, v, dis, f, c, im, zcal, K, v_c = mejor                     # si ninguna cumple del todo, la que menos se aleja
-    sol = dis["sol"]
-    x1d, p1d = tr.reparto(dis["pr"], sol["red"], dis["pieza"]["E"], dis["sol"]["d"], _calibra(dis, c, zcal)) if c else tr.reparto(dis["pr"], sol["red"], dis["pieza"]["E"], dis["sol"]["d"], zcal)
-    hist[v - 1]["perdida_corregida_pa"] = p1d                   # la del CFD con el rozamiento sin sesgo
     return {"diseno": dis, "candidatos": cands, "historial": hist, "vuelta": v, "cumple": hist[v - 1]["cumple"], "fea": f, "cfd": c, "impresion": im, "avisos": [] if hist[v - 1]["cumple"] else avisos, "cfd_de_vuelta": v_c, "zcal": zcal.tolist(), "K": K}
 
