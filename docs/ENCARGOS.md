@@ -49,8 +49,9 @@ Sin Rhino todo lo demás funciona igual.
 
 - Familias: manifold de una entrada, impreso (LPBF) o mecanizado. Otra pieza necesita su propio modelo de reglas.
 - El CFD necesita OpenFOAM. Si no está, el reparto y la pérdida salen del modelo 1D y el informe lo dice.
-- El CFD usa una malla de 9–10 celdas por diámetro: en tubo recto da un 16 % menos de rozamiento que Churchill. Se corrige
-  en la pérdida que se informa (`SESGO_CFD`).
+- El CFD usa celdas de 1/11 del canal más fino. Cerca de cumplir, el reparto se repite con otra malla (y con una tercera si no
+  coinciden) y el informe da la diferencia. En cada estudio se simula también un tubo recto, para saber cuánto se separa el
+  rozamiento de Churchill con esa malla, y se corrige la pérdida que se informa.
 - No se comprueban fatiga, estanqueidad de los racores ni la deformación al imprimir. Está en cada informe.
 - Las reglas marcadas «práctica habitual, sin contrastar» necesitan el dato de tu máquina.
 

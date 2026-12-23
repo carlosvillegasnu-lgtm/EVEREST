@@ -7,6 +7,7 @@ import numpy as np
 
 from .. import brep, study
 from . import fabricacion as fab
+from . import fisica as fis
 from . import geometria as geo
 from . import union
 from .trazado import _u
@@ -195,7 +196,7 @@ def cfd(dis, enc, carpeta, h=None, iteraciones=350, nombre="cfd"):
     f = fluido(dis)
     T, _, I, nom = union.teselar(f, 0.03, 0.2)
     d_min = float(min(sol["d"]))
-    h = h or max(d_min / 9.0, 2.4 * pr.ks, 0.25)            # la ley de pared rugosa pide y ≥ ks en la primera celda
+    h = h or max(d_min / 11.0, 2.4 * pr.ks, 0.25)           # la ley de pared rugosa pide y ≥ ks en la primera celda
     Q = enc["caudal_l_min"]
     conds = []
     cen, nor = T.mean(1), np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
@@ -224,6 +225,53 @@ def cfd(dis, enc, carpeta, h=None, iteraciones=350, nombre="cfd"):
     return {"salidas_l_min": q.tolist(), "reparto": (q / q.sum()).tolist(), "perdida_pa": float(r["pressure_drop_pa"]), "v_max": r["max_velocity_m_s"],
             "error_masa_pct": s["mass_balance_pct"], "celdas": s["elements"], "h_mm": h, "iteraciones": s["iterations"], "converge": bool(s["converged"] or var < 2.0), "variacion_final_pct": var, "historial": his,
             "regimen": regimen, "reynolds_min": re, "avisos": [] if var < 2.0 else r["warnings"], "vtu": os.path.join(carpeta, f"{nombre}.vtu"), "campo": os.path.join(carpeta, f"{nombre}.evf")}
+
+
+def sesgo_rozamiento(dis, h, carpeta):
+    """Tubo recto de control: con la misma celda, rugosidad, caudal y diámetro de una rama, cuánto se separa el rozamiento del CFD de
+    la correlación de Churchill (−0,14 = un 14 % menos). Dos largos, y se restan, para quitar el efecto de la entrada."""
+    from .. import foam
+    pr, sol = dis["pr"], dis["sol"]
+    ns = len(dis["bocas"]) - 1
+    d, q = float(np.median([sol["d"][sol["red"].camino(i)[-1]] for i in range(ns)])), float(pr.q.sum() / ns)
+
+    def perdida(L, nombre):
+        T = union.teselar(union.Pieza(geo.cilindro([0, 0, 0], [1, 0, 0], d / 2, L), "tubo"), 0.01, 0.15)[0]
+        conds = [{"name": k, "kind": k, "dir": "caudal" if k == "entrada" else "", "value": q * 60000 if k == "entrada" else 0.0,
+                  "tris": _evs1(os.path.join(carpeta, f"{nombre}_{k}.evs"), T[np.abs(T[:, :, 0] - x).max(1) < 1e-6])} for x, k in ((0.0, "entrada"), (L, "salida"))]
+        np.save(os.path.join(carpeta, f"{nombre}_occ.npy"), np.ones((1, 1, 1), bool))
+        r = foam.study(dict(fluid_rho=pr.rho, fluid_mu=pr.mu, h=h, work=os.path.join(carpeta, nombre), stl=_stl(os.path.join(carpeta, f"{nombre}.stl"), T),
+                            fluid=os.path.join(carpeta, f"{nombre}_occ.npy"), origin=(np.array([L * 0.37, 0.013, 0.017]) - h / 2).tolist(), min_mm=[0.0, -d / 2, -d / 2],
+                            max_mm=[L, d / 2, d / 2], conditions=conds, turbulence="kOmegaSST", roughness_ks_mm=pr.ks, iterations=250, background_level=2,
+                            vtu=os.path.join(carpeta, f"{nombre}.vtu"), field=os.path.join(carpeta, f"{nombre}.evf")))
+        return r["pressure_drop_pa"]
+    a, b = 8 * d, 26 * d
+    return float((perdida(b, "tubo_b") - perdida(a, "tubo_a")) / fis.perdida_rozamiento(q, d, b - a, pr.rho, pr.mu, pr.ks) - 1)
+
+
+def caudales(dis, enc, carpeta, nombre="cfd"):
+    """CFD contrastado. Una sola malla puede engañar: la misma pieza ha dado de un 5 a un 14 % de desvío solo por cambiar el tamaño
+    de celda. Cuando el reparto ya está cerca de lo pedido se repite con otra malla y, si no coinciden, con una tercera; vale la
+    mediana, y lo que se separan es la incertidumbre que va al informe."""
+    a = cfd(dis, enc, carpeta, nombre=nombre)
+    if a is None or len(a["reparto"]) < 2:
+        return a
+    obj, tol = dis["pr"].q / dis["pr"].q.sum(), enc["reparto_tol_pct"]
+    r = [a]
+
+    def separan(x, y):
+        return float(np.abs((np.array(x["reparto"]) - y["reparto"]) / obj).max() * 100)
+    if np.abs(np.array(a["reparto"]) / obj - 1).max() * 100 < 3 * tol:
+        r.append(cfd(dis, enc, carpeta, h=a["h_mm"] * 1.1, nombre=f"{nombre}b"))
+        if separan(*r) > 0.6 * tol:
+            r.append(cfd(dis, enc, carpeta, h=a["h_mm"] * 1.05, nombre=f"{nombre}c"))
+    x = np.median([y["reparto"] for y in r], axis=0)
+    x /= x.sum()
+    a["incertidumbre_reparto_pct"] = float(np.mean([np.abs((np.array(y["reparto"]) - x) / obj) for y in r], axis=0).max() * 100) if len(r) > 1 else None
+    a["mallas"] = [{"h_mm": y["h_mm"], "celdas": y["celdas"], "reparto": y["reparto"], "perdida_pa": y["perdida_pa"]} for y in r]
+    a.update(reparto=x.tolist(), salidas_l_min=(x * sum(a["salidas_l_min"])).tolist(), perdida_pa=float(np.median([y["perdida_pa"] for y in r])),
+             converge=all(y["converge"] for y in r))
+    return a
 
 
 # ---------------------------------------------------------------- impresión

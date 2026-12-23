@@ -212,7 +212,7 @@ class Problema:
         self.adm = fis.tension_admisible(self.material["sy"], self.material["su"], enc["seguridad"], enc["temperatura_c"], self.material["T_max"])
         self.p_mpa = enc["presion_bar"] / 10
         self.compacto = False                                # nudos más cortos: solo si con los normales no cabe
-        self.f_roz = 1.0                                     # solo se toca al comparar con el CFD (ver bucle.SESGO_CFD)
+        self.f_roz = 1.0                                     # solo se toca al comparar con el CFD (ver bucle._calibra)
 
     def grupos_libres(self):
         """Bocas laterales cuya altura no se ha pedido: la entrada por un lado y las salidas, todas a la vez, por otro."""

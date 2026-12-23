@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from everest_engine import brep  # noqa: E402
-from everest_engine.ingenieria import bucle, encargo, fabricacion, fisica, reglas, rhino, servicio, trazado  # noqa: E402
+from everest_engine.ingenieria import bucle, comprobar, encargo, fabricacion, fisica, reglas, rhino, servicio, trazado  # noqa: E402
 from everest_engine.ingenieria import manifold as mf  # noqa: E402
 
 AGUA = "Manifold impreso en aluminio para agua, 25 L/min a 12 bar. Espacio 200 x 90 x 80 mm. Entrada G1/2 por la izquierda. 4 salidas G1/4 arriba cada 45 mm. 4 tornillos M5."
@@ -124,6 +124,23 @@ class Encargo(unittest.TestCase):
 
 
 class Bucle(unittest.TestCase):
+    def test_una_malla_que_engana_no_decide(self):
+        dis, enc = {"pr": mock.Mock(q=np.array([1.0, 1.0]))}, {"reparto_tol_pct": 5.0}
+
+        def con(*partes):
+            r = iter([{"reparto": [x, 1 - x], "salidas_l_min": [x * 10, 10 - x * 10], "h_mm": 0.5, "celdas": 1, "perdida_pa": 100.0, "converge": True} for x in partes])
+            with mock.patch.object(comprobar, "cfd", side_effect=lambda *a, **k: next(r)) as f:
+                return comprobar.caudales(dis, enc, "x"), f.call_count
+        c, n = con(0.62)                                     # lejos de cumplir: una basta para corregir
+        self.assertEqual((n, c["incertidumbre_reparto_pct"]), (1, None))
+        c, n = con(0.51, 0.515)                              # dos que coinciden
+        self.assertEqual(n, 2)
+        self.assertAlmostEqual(c["incertidumbre_reparto_pct"], 0.5)
+        c, n = con(0.565, 0.52, 0.525)                       # la primera se separa: decide la mediana de tres
+        self.assertEqual(n, 3)
+        self.assertAlmostEqual(c["reparto"][0], 0.525)
+        self.assertAlmostEqual(c["salidas_l_min"][0], 5.25)
+
     def test_aprende_de_la_vuelta_anterior(self):
         """Con una «simulación» cuyas pérdidas dependen del diámetro (y el modelo no lo sabe), el reparto converge en pocas vueltas."""
         enc = servicio.leer({"texto": AGUA})["encargo"]

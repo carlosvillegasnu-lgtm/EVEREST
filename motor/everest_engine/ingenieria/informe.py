@@ -60,8 +60,12 @@ def html_de(enc, d, recorrido=None):
     c = d.get("cfd")
     if c:
         h.append(f"<h2>Caudales (CFD)</h2><p>OpenFOAM, {e(c['regimen'])}, {c['celdas']} celdas de {_n(c['h_mm'], 2)} mm, pared rugosa. Balance de masa: {_n(c['error_masa_pct'], 2)} %. Cambio en la parte final: {_n(c['variacion_final_pct'], 1)} %. "
-                 "En un tubo recto esta malla da un 16 % menos de rozamiento que la correlación de Churchill; la pérdida corregida lo tiene en cuenta. No incluye los racores.</p>")
+                 + (f"En un tubo recto de control, con la misma celda, el CFD da un {_n(abs(c['sesgo_rozamiento']) * 100, 0)} % {'menos' if c['sesgo_rozamiento'] < 0 else 'más'} de rozamiento que la correlación de Churchill; la pérdida corregida lo tiene en cuenta. " if "sesgo_rozamiento" in c else "")
+                 + "No incluye los racores.</p>")
         h.append("<table><tr><th>Salida<th>Caudal<th>Parte</tr>" + "".join(f"<tr><td>{e(b['nombre'])}<td class=n>{_n(q)} L/min<td class=n>{_n(r * 100, 1)} %</tr>" for b, q, r in zip(enc["salidas"], c["salidas_l_min"], c["reparto"])) + "</table>")
+        if len(c.get("mallas") or []) > 1:
+            h.append(f"<p>Contrastado con {len(c['mallas'])} mallas; vale la mediana. Entre ellas el reparto se mueve ±{_n(c['incertidumbre_reparto_pct'], 1)} %.</p><table><tr><th>Celda<th>Celdas<th>Reparto</tr>"
+                     + "".join(f"<tr><td>{_n(m['h_mm'], 2)} mm<td class=n>{m['celdas']}<td class=n>{' · '.join(_n(x * 100, 1) for x in m['reparto'])} %</tr>" for m in c["mallas"]) + "</table>")
     i = d.get("impresion")
     if i and i["tipo"] == "mecanizado":
         filas = [("Bloque de partida", " × ".join(_n(x, 0) for x in i["tamano_mm"]) + " mm"), ("Direcciones de taladrado", str(i["amarres"])), ("Tapones", str(i["tapones"])),

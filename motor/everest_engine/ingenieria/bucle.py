@@ -20,16 +20,11 @@ from . import trazado as tr
 from . import union
 
 
-# Con esta malla (9-10 celdas por diámetro) y ley de pared, el CFD da en un tubo recto un 16 % menos de rozamiento que la
-# correlación de Churchill, igual con pared lisa (−17,5 %) que rugosa (−15,7 %). Medido en un tubo recto, Re 16.000.
-# Al calibrar, al modelo 1D se le aplica ese mismo sesgo: así z recoge solo lo que pasa en los nudos y codos.
-SESGO_CFD = -0.16
-
-
 def _calibra(dis, c, zcal):
-    """Coeficientes z de los tramos que acaban en salida para que el modelo 1D dé lo que ha medido el CFD."""
+    """Coeficientes z de los tramos que acaban en salida para que el modelo 1D dé lo que ha medido el CFD. Al 1D se le pone el mismo
+    sesgo de rozamiento que tiene el CFD en el tubo de control: así z recoge solo lo que pasa en los nudos y codos."""
     pr = dis["pr"]
-    pr.f_roz = 1.0 + (SESGO_CFD if c["regimen"] != "laminar" else 0.0)
+    pr.f_roz = 1.0 + c.get("sesgo_rozamiento", 0.0)
     try:
         return _ajusta_z(dis, c, zcal)
     finally:
@@ -73,7 +68,7 @@ def _reequilibra(dis, z, previo):
     b = np.zeros(len(d0))
     if previo is not None:
         x = np.log(d0 / previo[0])
-        m = np.abs(x) > 0.01
+        m = np.abs(x) > 0.02                                 # con menos, manda el ruido de la malla
         b[m] = np.clip((z - previo[1])[m] / x[m], -8.0, 0.0)  # una rama más fina solo puede costar más
     en = lambda d: z + b * np.log(np.asarray(d, float) / d0)
     obj = pr.q / pr.q.sum()
@@ -145,7 +140,7 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
     con_cfd = con_cfd and bool(foam.available())
     hist, K, zcal, sol, antes = [], {}, None, None, {}
     mejor = cands = c = None
-    vol_c, d_c, v_c, avisos, previo = 1.0, None, 0, [], None
+    vol_c, d_c, v_c, avisos, previo, sesgo = 1.0, None, 0, [], None, None
     t0 = time.time()
     for v in range(1, vueltas + 1):
         paso = (v - 1) / vueltas
@@ -161,8 +156,13 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
         aviso(f"Vuelta {v}: caudales (CFD)", paso + 0.6 / vueltas)
         vol = union.volumen(dis["pieza"]["dentro"].forma)
         if c is None or abs(vol / vol_c - 1) > 1e-3 or not np.allclose(d_c, sol["d"]):     # si solo han cambiado las paredes, el CFD vale
-            c = co.cfd(dis, enc, carpeta, nombre=f"cfd{v}") if con_cfd else None
+            c = co.caudales(dis, enc, carpeta, nombre=f"cfd{v}") if con_cfd else None
             vol_c, d_c, v_c = vol, sol["d"], v
+            if c and c["regimen"] != "laminar":
+                if sesgo is None:
+                    aviso(f"Vuelta {v}: tubo de control del CFD", paso + 0.9 / vueltas)
+                    sesgo = co.sesgo_rozamiento(dis, c["h_mm"], carpeta)
+                c["sesgo_rozamiento"] = sesgo
         obj = pr.q / pr.q.sum()
         x1d, p1d = tr.reparto(pr, sol["red"], dis["pieza"]["E"], sol["d"], zcal)
         e = {"vuelta": v, "diametros_mm": sol["d"].tolist(), "espesores_mm": [float(t) for t in dis["pieza"]["espesores"]],
@@ -175,7 +175,7 @@ def optimizar(enc, carpeta, vueltas=4, con_cfd=True, con_fea=True, calidad="norm
             desv = float(np.abs(np.array(c["reparto"]) / obj - 1).max() * 100) if len(obj) > 1 else 0.0
             pmax = enc["perdida_max_bar"]
             e.update(reparto=c["reparto"], desviacion_reparto_pct=desv, perdida_pa=c["perdida_pa"], reparto_cumple=desv <= enc["reparto_tol_pct"],
-                     perdida_cumple=pmax is None or c["perdida_pa"] / 1e5 <= pmax, cfd_estable=c["converge"], cfd_de_vuelta=v_c)
+                     incertidumbre_reparto_pct=c.get("incertidumbre_reparto_pct"), perdida_cumple=pmax is None or c["perdida_pa"] / 1e5 <= pmax, cfd_estable=c["converge"], cfd_de_vuelta=v_c)
         e["segundos"] = round(time.time() - t0, 1)
         hist.append(e)
         bien = im["cumple"] and e.get("resistencia_cumple", True) and e.get("reparto_cumple", True) and e.get("perdida_cumple", True)
