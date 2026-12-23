@@ -38,7 +38,7 @@ nodo que sigue siendo paramétrico: cambias el caudal y la pieza se rehace, sin 
 
 Si hay Rhino 7 u 8, EVEREST arranca uno propio, minimizado, y le habla por un puerto local. No toca el que tengas abierto.
 
-- **Nudos con Rhino**: mismas formas, con QuadRemesh y SubD. En las pruebas, de 5 a 7 veces menos caras y algo más suaves;
+- **Nudos con Rhino**: mismas formas, con QuadRemesh y SubD. En las pruebas, de 4 a 7 veces menos caras y algo más suaves;
   a cambio, se separan un poco más del campo (p95 0,04–0,07 mm frente a 0,03–0,05).
 - **Nodo Grasshopper**: recalcula un `.gh` con los valores que ponga EVEREST y trae el sólido exacto. Vale con cualquier
   plugin instalado. Es la manera de llevar tus definiciones al mismo flujo que el resto.
